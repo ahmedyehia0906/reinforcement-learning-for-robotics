@@ -17,7 +17,7 @@ def run(job):
         return f"{out.name}: already done"
     out.mkdir(parents=True, exist_ok=True)
     env = dict(os.environ, OMP_NUM_THREADS="1", MKL_NUM_THREADS="1",
-               CUDA_VISIBLE_DEVICES="", PYTHONUTF8="1")  # CPU, as in Dockerfile.cpu
+               PYTHONUTF8="1")
     with open(out / "train.log", "w") as log:
         code = subprocess.run(
             [sys.executable, "-u", str(common.HERE / "train.py"), "--variant", variant,

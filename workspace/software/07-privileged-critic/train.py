@@ -35,6 +35,7 @@ def make_config(seed, variant, steps_per_env=STEPS_PER_ENV):
         update_epochs=10, anneal_lr=True, learning_rate=3e-4, gamma=0.99, gae_lambda=0.95,
         clip_coef=0.2, value_clip=1.0, ent_coef=0.0, vf_coef=0.5, max_grad_norm=0.5,
         checkpoint_interval=50, save_model=True, timestep=0.000,
+        cuda=False,  # CPU, as in Dockerfile.cpu (the notebook's container has no GPU)
     )
 
 
@@ -95,6 +96,7 @@ def main():
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--steps-per-env", type=int, default=STEPS_PER_ENV)
     parser.add_argument("--phases", type=int, default=7)
+    parser.add_argument("--checkpoint-interval", type=int, default=50, help="for smoke tests")
     args = parser.parse_args()
 
     torch.set_num_threads(1)
@@ -103,6 +105,7 @@ def main():
     os.chdir(out)  # upstream train() writes to ./runs
 
     config = make_config(args.seed, args.variant, args.steps_per_env)
+    config.checkpoint_interval = args.checkpoint_interval
     envs = make_envs()
     # Upstream creates the agent inside train() right after seeding; do the same here.
     torch.manual_seed(args.seed)

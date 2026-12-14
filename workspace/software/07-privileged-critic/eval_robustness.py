@@ -30,7 +30,7 @@ MASSES = [0.7, 0.8, 0.9, 1.0, 1.1, 1.2, 1.3]
 DELAYS = [0, 1, 2, 3]
 PUSH_STEP = 400          # t = 2 s
 PUSH_DURATION = 10       # steps (50 ms)
-PUSH_IMPULSES = [round(0.02 * i, 2) for i in range(1, 26)]  # N*s, 0.02 .. 0.50
+PUSH_IMPULSES = [round(0.0025 * i, 4) for i in range(1, 17)]  # N*s, 0.0025 .. 0.04
 
 
 def make_env(dr):

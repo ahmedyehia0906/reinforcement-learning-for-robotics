@@ -1,7 +1,11 @@
 <!-- SPDX-License-Identifier: Apache-2.0. Builds on Shawn Hymel's reinforcement-learning-for-robotics. -->
 # Privileged-critic PPO for the BALA2 balance bot (simulation only)
 
-**Result: the privileged critic did not help. On average it did worse than the baseline** (3 seeds each).
+**Result: the privileged critic did not help. On average it did worse than the baseline** (3 seeds each), mostly at
+weak motor gain. A follow-up tested one explanation (H1: shared gradient clipping throttles the actor when dormant
+critic inputs wake up). The evidence does not support it, and the fix for it did not change the ranking.
+
+![falls per seed and variant](results/v2/summary.png)
 
 ## What a privileged critic is
 
@@ -27,7 +31,7 @@ The 4 actor inputs, plus 7 noise-free values:
 | friction scale | (s - 1) / 0.5 | what kind of floor this episode has |
 | motor gain | (s - 1) / 0.4 | how strong the motors are this episode |
 
-## Results
+## Task 1 results
 
 Mean [min, max] over seeds. "deployed" is `04-domain-randomization/balance_bot_fixes/actor.h`, **assumed** to be
 the policy on the robot. It was not trained here.
@@ -49,7 +53,7 @@ the policy on the robot. It was not trained here.
 ![push test](results/push_test.png)
 ![learning curves](results/learning_curves.png)
 
-## Conclusion
+## Task 1 conclusion
 
 - **Low motor gain is where the privileged critic loses.** At gain 0.6, the lower edge of the training range, the
   baseline falls in at most 12% of episodes per mass inside that range, the privileged variant in 50-67%.
@@ -61,6 +65,67 @@ the policy on the robot. It was not trained here.
 - **The new policy is not clearly better than the current one.** The best privileged seed (`privileged_s44`) is
   worse than "deployed" on whole-grid fall rate (0.261 vs 0.206), drift and the push test, and better on 2 and 3
   steps of action delay. I would not flash it expecting an improvement.
+
+## Why the privileged critic lost: diagnosis
+
+**H1:** the critic inputs for mass, friction and motor gain are constant zero until phases 5 and 6, so their weights
+stay at initialization. When they start varying the critic's loss spikes, and because actor and critic share one
+gradient-norm clip, the actor's update shrinks just when it should learn weak motors. Predictions were written before
+looking: `results/v2/predictions.md`.
+
+**The evidence does not support H1**, apart from the dormant weights:
+
+- The dormant weights are confirmed (unchanged from initialization until their phase, all 3 seeds).
+- No clear value-loss spike or explained-variance drop at the start of phases 5 and 6.
+- At the start of phase 6 the privileged actor's updates were larger, not smaller (`approx_kl` 0.038 / 0.025 / 0.0063
+  against 0.0068 / 0.050 / 0.0063 for seeds 42 / 43 / 44).
+- Shared clipping does shrink the actor step, but in both variants, and not more in the seeds that failed.
+
+Details: `results/v2/step12_findings.md`, `step1_table.md`, `step2_grad_probe.md`.
+
+![Task 1 training logs](results/v2/step1_logs.png)
+
+## Fix attempt
+
+Actor and critic gradients are clipped separately (`ppo_v2.py`) and the privileged input weights start at zero. Both
+variants were retrained with the fixed trainer: seeds 42, 43, 44, same curriculum and steps. Upstream files are
+unchanged.
+
+**It did not work.** `privileged_v2` is worse than `baseline_v2` in range and on the whole grid on all 3 seeds, so no
+further seeds or ablation were run.
+
+| mean of 3 seeds | baseline | privileged | baseline_v2 | privileged_v2 | current actor.h |
+|---|---|---|---|---|---|
+| falls, whole grid | 0.260 | 0.372 | 0.269 | 0.393 | 0.206 |
+| falls, training range | 0.007 | 0.132 | 0.033 | 0.152 | 0.000 |
+| falls, motor gain 0.6 | 0.05 | 0.59 | 0.17 | 0.72 | 0.01 |
+| falls, delay 2 / 3 steps | 0.00 / 0.00 | 0.07 / 0.13 | 0.02 / 0.02 | 0.10 / 0.22 | 0.10 / 0.60 |
+| largest push survived (N s) | 0.011 | 0.009 | 0.010 | 0.008 | 0.020 |
+| final drift (m) | 0.198 | 0.130 | 0.086 | 0.107 | 0.069 |
+
+Every seed: `results/v2/comparison.md`. Notes on the v2 logs: `results/v2/step3_findings.md`.
+
+## Bug found in the upstream environment
+
+Friction randomization below 1.0 does nothing: MuJoCo takes the larger friction of the two touching geoms, so the
+wheels' 0.8 overrides a more slippery floor. Verified in `friction_check.py` (`results/v2/friction_check.txt`). A
+fixed environment is in `balance_bot_env_friction_fix.py`; no run here used it. Issue text, not posted:
+`results/v2/friction_issue_draft.md`.
+
+## Limitations
+
+- 3 seeds per variant; the spread between seeds is as large as most differences.
+- `privileged_s44` was chosen using the same evaluation it is reported on.
+- The current `actor.h` was not trained here, so comparing with it is not a controlled comparison.
+- The push-test impulse steps were refined after the first look at the results.
+- Friction below 1.0 was inactive in all runs.
+
+## Next steps
+
+- Retrain with the friction fix, so that slippery floors are actually trained.
+- Use more seeds before trusting any difference between variants.
+- Test the untested reading of the v2 logs (large actor updates on noisy advantages when motor gain starts varying).
+- Separately: train with stronger pushes, where every policy trained here is weaker than the current one.
 
 ## How this differs from the plan, and things to know
 
@@ -90,6 +155,19 @@ python run_all.py --jobs 6          # 2 variants x seeds 42 43 44, about 2 h on 
 python eval_robustness.py --jobs 6 --deployed ../04-domain-randomization/balance_bot_fixes/actor.h
 python make_report.py
 python prepare_firmware.py
+```
+
+Follow-up (same folder; the two plot scripts need matplotlib and tensorboard):
+
+```sh
+python step1_logs.py
+python grad_probe.py
+python test_v2.py
+python run_all_v2.py --jobs 6
+python eval_v2.py --jobs 6 --deployed ../04-domain-randomization/balance_bot_fixes/actor.h
+python step1_logs.py --v2
+python fig_summary.py
+python friction_check.py
 ```
 
 One run only: `python train.py --variant privileged --seed 42 --out runs/privileged_s42`.

@@ -1,0 +1,5 @@
+seed/run used: privileged_s44
+C parity max abs error: 1.49e-07
+
+$ diff -rq
+Files '04-domain-randomization/balance_bot_fixes/actor.h' and '07-privileged-critic/firmware/balance_bot_fixes_privileged/actor.h' differ

@@ -1,0 +1,9 @@
+MuJoCo 3.7.0
+Upstream model (only the ground geom is scaled):
+  ground scale 0.5: ground geom 0.40, wheel geom 0.80 -> contact friction [0.8]
+  ground scale 1.0: ground geom 0.80, wheel geom 0.80 -> contact friction [0.8]
+  ground scale 1.5: ground geom 1.20, wheel geom 0.80 -> contact friction [1.2]
+Fixed (ground geom has priority 1):
+  ground scale 0.5: ground geom 0.40, wheel geom 0.80 -> contact friction [0.4]
+  ground scale 1.0: ground geom 0.80, wheel geom 0.80 -> contact friction [0.8]
+  ground scale 1.5: ground geom 1.20, wheel geom 0.80 -> contact friction [1.2]

@@ -1,5 +1,9 @@
 # Reinforcement Learning for Robotics
 
+## What this fork adds
+
+[`workspace/software/07-privileged-critic/`](workspace/software/07-privileged-critic/) tests an asymmetric actor-critic (a "privileged critic") on the chapter-04 balance bot, in simulation only: the deployed actor is unchanged and only the critic sees extra simulator values. Over 3 seeds it did not help, and did worse on average than the baseline. All of this builds on [Shawn Hymel's reinforcement-learning-for-robotics](https://github.com/ShawnHymel/reinforcement-learning-for-robotics) (Apache-2.0); the rest of this README is his.
+
 This repository holds the development environment and demos used in the Reinforcement Learning for Robotics video series, which can be found [here](https://www.youtube.com/watch?v=zsdceSTRBl4&list=PLYExBrZNJeQg&index=1).
 
 > If you are looking for the workshop/webinar version of this demo, please use this repository: [github.com/ShawnHymel/workshop-reinforcement-learning-for-robotics](https://github.com/ShawnHymel/workshop-reinforcement-learning-for-robotics/)

@@ -26,4 +26,4 @@ self.model.geom_priority[self._ground_id] = 1
 
 (or `priority="1"` on the `ground` geom in the MJCF). Scaling the wheel geoms together with the ground would also work. Policies trained after the fix will see low-grip floors for the first time, so results may change.
 
-Evidence and a fixed environment subclass: `workspace/software/07-privileged-critic/friction_check.py`, `results/v2/friction_check.txt` and `balance_bot_env_friction_fix.py` in my fork (link: FORK_URL).
+I have a fixed environment subclass and a check script for this; happy to share them if useful.

@@ -6,7 +6,7 @@ Hi Shawn, thanks for the series. This is an observation, not a bug report: the p
 
 **Simulation:** `balance_bot_env_dr.py` reads the continuous `left_wheel_vel` / `right_wheel_vel` sensors and adds Gaussian noise (sigma 0.1 in the training config).
 
-**What I measured on one robot** (two runs of 25-31 s, 100 Hz logs, motors on; files in my fork, link: FORK_URL, `workspace/software/07-privileged-critic/results/hardware/`):
+**What I measured on one robot** (two runs of 25-31 s, 100 Hz logs, motors on):
 
 | | exactly 0 | std (rad/s) | max abs (rad/s) | distinct values |
 |---|---|---|---|---|
@@ -15,6 +15,6 @@ Hi Shawn, thanks for the series. This is an observation, not a bug report: the p
 
 The robot's wheel velocities also show bursts of 12-18 rad/s that I did not see in simulation at nominal settings. I do not know the cause (quantization, motor gain, latency and friction are all candidates), and the sample is one robot with unrecorded floor and battery conditions.
 
-**Why it may matter:** an offline replay of the logs through my trained actors suggests that a policy that reacts more strongly to wheel velocity twitches more on the robot (one tick moves its action by 0.10 to 0.15). Details: `results/hardware/quantization_check.md` in my fork.
+**Why it may matter:** an offline replay of the logs through my trained actors suggests that a policy that reacts more strongly to wheel velocity twitches more on the robot (one tick moves its action by 0.10 to 0.15). I can share the logs and the analysis script if useful.
 
 **Option:** an encoder model in the environment, for example `vel = round(true_delta_ticks) * 2*pi/420/dt`, with the encoder counting ticks of the simulated wheel angle each step. (AntonSangho's fork, `AntonSangho/reinforcement-learning-for-robotics-nu54`, models encoder quantization and motor dynamics for a custom robot, which looks related.) I have not yet trained with this, so I can not say it improves anything; a closed-loop simulation test is my next step.

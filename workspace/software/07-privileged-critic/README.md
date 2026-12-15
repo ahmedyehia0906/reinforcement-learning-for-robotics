@@ -185,10 +185,10 @@ A closed-loop test (quantized wheel velocity in the simulator) was not done; see
 1. **Friction randomization below 1.0 has no effect.** MuJoCo uses the larger friction of the two touching geoms and the
    wheels are at 0.8, so lowering only the ground does nothing (`friction_check.py`, `results/v2/friction_check.txt`).
    Fix: set `geom_priority` on the ground, or scale the wheels too (`balance_bot_env_friction_fix.py`). Issue text:
-   `issues/01_friction.md`. Upstream issue: _link added once posted_.
+   `issues/01_friction.md`. Upstream issue: [ShawnHymel/reinforcement-learning-for-robotics#2](https://github.com/ShawnHymel/reinforcement-learning-for-robotics/issues/2).
 2. **Simulated wheel velocity is continuous plus sigma 0.1 noise; the firmware's is quantized** (2.99 rad/s per 5 ms
    tick, 61-67% zeros on the robot). One robot's data, and the policies do balance. Issue text:
-   `issues/02_wheel_velocity_quantization.md`. Upstream issue: _link added once posted_.
+   `issues/02_wheel_velocity_quantization.md`. Upstream issue: [ShawnHymel/reinforcement-learning-for-robotics#3](https://github.com/ShawnHymel/reinforcement-learning-for-robotics/issues/3).
 
 ## Dashboard
 

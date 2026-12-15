@@ -19,7 +19,7 @@ Both policies exported cleanly via PyTorch → ONNX → C (`actor.h`) and balanc
 | <img src="workspace/software/07-privileged-critic/docs/hardware_baseline.gif" alt="Baseline PPO hardware balancing" width="280"/> | <img src="workspace/software/07-privileged-critic/docs/hardware_privileged.gif" alt="Privileged-Critic PPO hardware balancing" width="280"/> |
 | Balanced **31 s** (survived 1.5 rad disturbance at 4.4 s)<br/>Mean \|action\|: `0.067` · Net wheel drift: `-0.3 / -0.4 rad` | Balanced **25 s** (no tip)<br/>Mean \|action\|: `0.082` · Net wheel drift: `-3.1 / -5.2 rad` (~10× drift) |
 
-*Shown: first 12 seconds of each recorded hardware run. One run per policy under unrecorded floor/battery conditions — illustrative hardware verification, not a formal ranking.*
+👉 **[Open the Live Web Serial & Telemetry Dashboard](https://ahmedyehia0906.github.io/reinforcement-learning-for-robotics/)** — interactively replay both recorded hardware runs in your browser or connect directly to a BALA2 over USB serial (`921600` baud, Chrome/Edge).
 
 ---
 
@@ -103,8 +103,10 @@ Offline analysis of the recorded 100 Hz robot logs ([`quantization_check.py`](wo
 
 ## Live ESP32 Telemetry & Tuning Dashboard
 
+**Live Interactive App:** [ahmedyehia0906.github.io/reinforcement-learning-for-robotics](https://ahmedyehia0906.github.io/reinforcement-learning-for-robotics/) *(source: [`docs/index.html`](docs/index.html))*
+
 Two interfaces speak the same `921600`-baud serial protocol (`balance_bot_dashboard.ino`):
-- **Standalone Web Serial & Replay Dashboard ([`docs/index.html`](docs/index.html)):** Zero-backend single-file HTML page (ready for GitHub Pages) that connects directly to the BALA2 over USB via the browser **Web Serial API** (Chrome/Edge) with live policy hot-switching, all 10 sim-to-real tuning sliders, in-browser CSV recording, live window stats, and one-click interactive replay of `baseline_v2_s43.csv` and `privileged_s44.csv` (or any local CSV).
+- **Standalone Web Serial & Replay Dashboard ([`docs/index.html`](docs/index.html)):** Zero-backend single-file HTML page that connects directly to the BALA2 over USB via the browser **Web Serial API** (Chrome/Edge) with live policy hot-switching, all 10 sim-to-real tuning sliders, in-browser CSV recording, live window stats, and one-click interactive replay of `baseline_v2_s43.csv` and `privileged_s44.csv` (or any local CSV).
 - **Local Python Bridge ([`dashboard/`](workspace/software/07-privileged-critic/dashboard/)):** `dashboard_server.py` + `dashboard.html` for `pyserial` serial bridging and automatic saving to `hardware_logs/`.
 
 Features across both dashboards:
@@ -113,7 +115,9 @@ Features across both dashboards:
 - **Safety features:** Motors disabled at boot + `1.5 s` host heartbeat watchdog + spacebar emergency stop.
 
 <p align="center">
-  <img src="workspace/software/07-privileged-critic/docs/dashboard_plots.png" alt="Live telemetry dashboard replaying privileged_s44.csv" width="760"/>
+  <a href="https://ahmedyehia0906.github.io/reinforcement-learning-for-robotics/">
+    <img src="workspace/software/07-privileged-critic/docs/dashboard_plots.png" alt="Live telemetry dashboard replaying privileged_s44.csv" width="760"/>
+  </a>
 </p>
 
 ---

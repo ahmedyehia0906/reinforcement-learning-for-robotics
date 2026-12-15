@@ -2,7 +2,7 @@
 
 ## What this fork adds
 
-[`workspace/software/07-privileged-critic/`](workspace/software/07-privileged-critic/) tests an asymmetric actor-critic (a "privileged critic") on the chapter-04 balance bot, in simulation only: the deployed actor is unchanged and only the critic sees extra simulator values. Over 3 seeds it did not help, and did worse on average than the baseline. All of this builds on [Shawn Hymel's reinforcement-learning-for-robotics](https://github.com/ShawnHymel/reinforcement-learning-for-robotics) (Apache-2.0); the rest of this README is his.
+[`workspace/software/07-privileged-critic/`](workspace/software/07-privileged-critic/) is new: I tested a privileged (asymmetric) critic for PPO on the BALA2, in simulation and on the real robot, found two sim-to-real issues in the upstream environment, and built a live dashboard for deploying and monitoring policies over serial. Everything else is unmodified upstream; the rest of this README is Shawn Hymel's. Thank you to Shawn for the repository and the video series (Apache-2.0).
 
 This repository holds the development environment and demos used in the Reinforcement Learning for Robotics video series, which can be found [here](https://www.youtube.com/watch?v=zsdceSTRBl4&list=PLYExBrZNJeQg&index=1).
 

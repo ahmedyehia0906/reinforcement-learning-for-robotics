@@ -6,8 +6,8 @@ serial, so nothing needs re-flashing to switch policy or change a number.
 | # | policy | what it is |
 |---|---|---|
 | 0 | `deployed` | `04-domain-randomization/balance_bot_fixes/actor.h`, assumed to be what was on the robot |
-| 1 | `privileged_s44` | the privileged-critic policy from Task 1 (the one that "did not work") |
-| 2 | `baseline_v2_s43` | best baseline retrained with separate gradient clipping (my hardware-test suggestion) |
+| 1 | `privileged_s44` | the first-round privileged-critic policy (best privileged seed) |
+| 2 | `baseline_v2_s43` | best baseline retrained with separate gradient clipping |
 
 ## Use
 

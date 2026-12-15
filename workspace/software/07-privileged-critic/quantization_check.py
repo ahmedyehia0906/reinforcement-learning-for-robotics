@@ -22,8 +22,8 @@ HW = common.HERE / "results" / "hardware"
 SOFT = common.HERE.parent
 ACTORS = {
     "deployed": SOFT / "04-domain-randomization/balance_bot_fixes/actor.h",
-    "baseline_v2_s43": common.HERE / "runs/v2/baseline_v2_s43/actor.h",
-    "privileged_s44": common.HERE / "firmware/balance_bot_fixes_privileged/actor.h",
+    "baseline_v2_s43": common.HERE / "policies/baseline_v2_s43_actor.h",
+    "privileged_s44": common.HERE / "policies/privileged_s44_actor.h",
 }
 LOGS = ["baseline_v2_s43", "privileged_s44"]
 TICK = 2.0 * np.pi / 420.0 / 0.005   # 2.992 rad/s

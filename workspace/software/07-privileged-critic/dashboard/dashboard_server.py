@@ -3,6 +3,7 @@
 Local dashboard for the balance bot: bridges the robot's serial port to a web page.
 
     python dashboard_server.py [--port COM6] [--http 8765]
+    python dashboard_server.py --replay ../results/hardware/privileged_s44.csv    (no robot: loops a recorded log)
     then open http://127.0.0.1:8765
 
 Needs pyserial only. Listens on 127.0.0.1, so only this PC can reach it. Recordings are written to
@@ -39,6 +40,7 @@ class Bridge:
         self.record = None   # (file, writer-lock, path)
         self.rows = 0
         self.stop = False
+        self.replaying = False
 
     def broadcast(self, message):
         text = json.dumps(message)
@@ -50,12 +52,14 @@ class Bridge:
 
     def send(self, line):
         with self.lock:
+            if self.replaying:
+                return   # replay mode: commands are ignored
             if self.ser is None or not self.ser.is_open:
                 raise RuntimeError("robot not connected")
             self.ser.write((line + "\n").encode())
 
     def status(self):
-        return {"connected": self.ser is not None and self.ser.is_open, "port": self.port,
+        return {"connected": self.replaying or (self.ser is not None and self.ser.is_open), "port": self.port,
                 "recording": str(self.record[2].name) if self.record else None, "rows": self.rows}
 
     def handle(self, line):
@@ -112,6 +116,23 @@ class Bridge:
             self.record = None
             self.broadcast({"k": "S", "v": self.status()})
             return path
+
+    def replay(self, path):
+        """Stream a recorded CSV (100 Hz, looped) as if it came from the robot. Commands are refused."""
+        lines = [l.strip() for l in Path(path).read_text().splitlines() if l.strip() and not l.startswith("#")]
+        names, rows = lines[0].split(","), [l.split(",") for l in lines[1:]]
+        first = dict(zip(names, rows[0]))
+        self.info = {"policies": "deployed|privileged_s44|baseline_v2_s43", "firmware": "replay"}
+        self.params = {k: float(first[k]) for k in PARAM_COLUMNS if k in first}
+        self.replaying = True
+        while not self.stop:
+            self.broadcast({"k": "S", "v": self.status()})
+            self.broadcast({"k": "I", "v": self.info})
+            self.broadcast({"k": "P", "v": self.params})
+            t0 = time.time()
+            for i, r in enumerate(rows):
+                self.handle("T," + ",".join(r[:len(FIELDS)]))
+                time.sleep(max(0.0, t0 + (i + 1) * 0.01 - time.time()))
 
     def reader(self):
         while not self.stop:
@@ -227,9 +248,12 @@ def main():
     parser.add_argument("--port", default="COM6")
     parser.add_argument("--baud", type=int, default=921600)
     parser.add_argument("--http", type=int, default=8765)
+    parser.add_argument("--replay", help="CSV log to loop instead of opening a serial port")
     args = parser.parse_args()
-    bridge = Bridge(args.port, args.baud)
-    threading.Thread(target=bridge.reader, daemon=True).start()
+    bridge = Bridge("replay" if args.replay else args.port, args.baud)
+    bridge.replaying = bool(args.replay)
+    threading.Thread(target=bridge.replay if args.replay else bridge.reader,
+                     args=(args.replay,) if args.replay else (), daemon=True).start()
     server = ThreadingHTTPServer(("127.0.0.1", args.http), Handler)
     server.daemon_threads = True
     print(f"Dashboard on http://127.0.0.1:{args.http}  (robot on {args.port}); Ctrl+C to stop", flush=True)

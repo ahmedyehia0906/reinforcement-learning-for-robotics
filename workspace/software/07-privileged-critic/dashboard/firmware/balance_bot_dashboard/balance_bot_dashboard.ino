@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Builds on Shawn Hymel's reinforcement-learning-for-robotics (bala.cpp/bala.h and the control loop are his).
 // Balance bot with several policies, live tuning and telemetry over serial.
 // Based on balance_bot_fixes.ino (Shawn Hymel / chapter 04). Same control loop, 200 Hz, same observation order.
 //

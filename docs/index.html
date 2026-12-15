@@ -1,0 +1,803 @@
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BALA2 Sim-to-Real Dashboard — Web Serial &amp; Telemetry Viewer</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #ffffff; --ink: #1c2430; --mute: #667085; --line: #e3e6ea;
+    --blue: #2a78d6; --orange: #e8710a; --red: #d92d20; --green: #12805c; --purple: #6941c6;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.42 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--ink); }
+  header {
+    display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: center;
+    padding: 10px 16px; background: var(--card); border-bottom: 1px solid var(--line);
+    position: sticky; top: 0; z-index: 10;
+  }
+  h1 { font-size: 16px; margin: 0; font-weight: 700; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #98a2b3; margin-right: 6px; vertical-align: middle; }
+  .dot.ok { background: var(--green); }
+  .dot.replay { background: var(--blue); }
+  .dot.bad { background: var(--red); }
+  .pill { font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: #eef2f6; color: var(--ink); }
+  .state { font-weight: 700; font-size: 12px; padding: 4px 10px; border-radius: 6px; background: #eceff3; }
+  .state.run { background: #d1fadf; color: #05603a; }
+  .state.tip { background: #fee4e2; color: #912018; }
+  .state.wait { background: #fef0c7; color: #93370d; }
+  #banner { display: none; background: #fef0c7; color: #93370d; padding: 9px 16px; font-size: 13px; border-bottom: 1px solid #f7d996; }
+  #banner.err { background: #fee4e2; color: #912018; border-color: #fecdca; }
+  main { display: grid; grid-template-columns: 375px 1fr; gap: 14px; padding: 14px; max-width: 1520px; margin: 0 auto; }
+  @media (max-width: 960px) { main { grid-template-columns: 1fr; } }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin-bottom: 14px; }
+  .card h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--mute); margin: 0 0 10px; display: flex; justify-content: space-between; align-items: center; }
+  button, .file-btn {
+    font: inherit; font-size: 13px; border: 1px solid var(--line); background: #fff; color: var(--ink);
+    border-radius: 8px; padding: 6px 11px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+  }
+  button:hover, .file-btn:hover { background: #f2f4f7; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  button.primary { background: var(--blue); color: #fff; border-color: var(--blue); font-weight: 600; }
+  button.primary:hover:not(:disabled) { background: #2164b7; }
+  button.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+  #motorOn { background: var(--green); color: #fff; border-color: var(--green); font-weight: 600; }
+  #motorOff { background: var(--red); color: #fff; border-color: var(--red); font-weight: 700; font-size: 14px; padding: 8px 16px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .param { margin-bottom: 9px; }
+  .param label { display: flex; justify-content: space-between; font-weight: 600; font-size: 13px; }
+  .param small { color: var(--mute); font-weight: 400; display: block; font-size: 11px; }
+  .param .ctl { display: flex; gap: 6px; align-items: center; margin-top: 2px; }
+  .param input[type=range] { flex: 1; accent-color: var(--blue); }
+  .param input[type=number] { width: 76px; font: inherit; font-size: 12px; padding: 3px 5px; border: 1px solid var(--line); border-radius: 6px; }
+  .param.changed label span.v { color: var(--orange); }
+  .param button { padding: 3px 8px; font-size: 12px; }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; }
+  @media (max-width: 720px) { .stats { grid-template-columns: repeat(2, 1fr); } }
+  .stat { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+  .stat .k { font-size: 11px; color: var(--mute); text-transform: uppercase; letter-spacing: .04em; }
+  .stat .v { font-size: 16px; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .charts canvas { width: 100%; height: 168px; display: block; background: #fff; border: 1px solid var(--line); border-radius: 8px; margin-bottom: 10px; }
+  #log { height: 110px; overflow: auto; font: 12px ui-monospace, Consolas, monospace; color: var(--mute); background: var(--bg); border-radius: 6px; padding: 8px; }
+  .mute { color: var(--mute); font-size: 12px; }
+  input[type=text], select { font: inherit; font-size: 13px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+  input[type=file] { display: none; }
+  .replay-bar { display: none; align-items: center; gap: 8px; padding: 8px 10px; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+  .replay-bar.active { display: flex; }
+  .replay-bar input[type=range] { flex: 1; min-width: 140px; accent-color: var(--blue); }
+  .spacer { flex: 1; }
+  a { color: var(--blue); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+</style>
+</head>
+<body>
+<header>
+  <h1>BALA2 Sim-to-Real Dashboard</h1>
+  <span><span class="dot" id="dotMode"></span><span id="connText">Disconnected</span></span>
+  <span id="stateBox" class="state">MOTORS OFF</span>
+  <span class="mute" id="battery"></span>
+  <span class="mute" id="timing"></span>
+  <span class="mute" id="pitchNow"></span>
+  <span class="spacer"></span>
+  <a class="mute" href="https://github.com/ahmedyehia0906/reinforcement-learning-for-robotics" target="_blank" rel="noopener">GitHub Repo &nearr;</a>
+</header>
+<div id="banner"></div>
+
+<main>
+<div>
+  <div class="card">
+    <h2>Connection &amp; Hardware Replay</h2>
+    <div class="row" style="margin-bottom:8px">
+      <button id="btnConnect" class="primary">Connect USB Serial (921600)</button>
+      <button id="btnDisconnect" disabled>Disconnect</button>
+    </div>
+    <p class="mute" style="margin:0 0 10px">
+      Direct browser serial via <b>Web Serial API</b> (Chrome / Edge, no Python server required).
+      Or replay recorded hardware runs below without a robot:
+    </p>
+    <div class="row">
+      <button id="replayBase">Replay Baseline (s43)</button>
+      <button id="replayPriv">Replay Privileged (s44)</button>
+      <label class="file-btn">Load CSV&hellip;<input type="file" id="csvUpload" accept=".csv,text/csv"></label>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Motors (Safety Watchdog)</h2>
+    <div class="row">
+      <button id="motorOn" disabled>MOTORS ON</button>
+      <button id="motorOff" disabled>STOP (Space)</button>
+    </div>
+    <p class="mute" style="margin:8px 0 0">
+      Motors start off after reset and stop automatically on tip, tab close, or if the 300 ms heartbeat stops for 1.5 s.
+    </p>
+  </div>
+
+  <div class="card">
+    <h2>Policy (Live Hot-Switch)</h2>
+    <div class="row" id="policies"></div>
+    <p class="mute" style="margin:8px 0 0">
+      Policies run even with motors off — tilt the robot by hand to inspect actions live.
+    </p>
+  </div>
+
+  <div class="card">
+    <h2>Record Telemetry CSV</h2>
+    <div class="row">
+      <input type="text" id="label" placeholder="run label" style="width:140px">
+      <button id="recStart" disabled>Start</button>
+      <button id="recStop" disabled>Stop &amp; Save</button>
+    </div>
+    <p class="mute" id="recInfo" style="margin:8px 0 0">Not recording. Downloads a 100 Hz self-describing CSV with active parameters.</p>
+  </div>
+
+  <div class="card">
+    <h2>Sim-to-Real Tuning <span class="mute" style="text-transform:none;font-weight:400">applied live</span></h2>
+    <div id="params"></div>
+    <button id="resetAll" disabled>Reset all to deployed defaults</button>
+  </div>
+</div>
+
+<div>
+  <div class="card">
+    <div class="replay-bar" id="replayBar">
+      <strong id="replayName" style="font-size:13px">Replay</strong>
+      <button id="replayToggle">Pause</button>
+      <select id="replaySpeed" title="Playback speed">
+        <option value="0.25">0.25x</option>
+        <option value="0.5">0.5x</option>
+        <option value="1" selected>1.0x</option>
+        <option value="2">2.0x</option>
+      </select>
+      <input type="range" id="replayScrub" min="0" max="100" value="0">
+      <span class="mute" id="replayTime" style="min-width:78px;text-align:right">0.0 / 0.0 s</span>
+      <button id="replayStop">Close</button>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><div class="k">Mean |Action|</div><div class="v" id="stAct">—</div></div>
+      <div class="stat"><div class="k">Pitch RMS</div><div class="v" id="stPitch">—</div></div>
+      <div class="stat"><div class="k">Wheel Vel Std</div><div class="v" id="stWvel">—</div></div>
+      <div class="stat"><div class="k">Loop / Drops</div><div class="v" id="stLoop">—</div></div>
+    </div>
+
+    <div class="row" style="margin-bottom:8px">
+      <button id="pause">Pause plots</button>
+      <label class="mute">Window
+        <select id="win"><option>5</option><option selected>10</option><option>20</option><option>60</option></select> s
+      </label>
+      <button id="clearBuf">Clear</button>
+      <button id="png">Save plots as PNG</button>
+      <span class="mute">Shaded = motors on · Dashed = policy switch</span>
+    </div>
+    <div class="charts" id="charts"></div>
+  </div>
+
+  <div class="card">
+    <h2>Serial &amp; Event Log</h2>
+    <div id="log"></div>
+  </div>
+</div>
+</main>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const BAUD = 921600;
+const MAXN = 6500; // 65 s at 100 Hz
+const STATES = ["MOTORS OFF", "RUNNING", "TIPPED", "RESTARTING"];
+const FIELDS = ["t_ms","policy","motors","state","pitch","pitch_rate","wheel_vel_left","wheel_vel_right","action_left","action_right","loop_us_max","drops"];
+const PARAM_COLS = ["boost","trim_l","trim_r","pitch_off","deadband","alpha","comp_alpha","tip_thr","dir_l","dir_r"];
+const DEFAULT_POLICIES = "deployed|privileged_s44|baseline_v2_s43";
+const DEFAULT_LIMITS =
+  "boost:1.0:0.2:2.5|trim_l:1.0:0.5:1.5|trim_r:1.0:0.5:1.5|pitch_off:0.0:-0.10:0.10|" +
+  "deadband:0.0:0.0:0.30|alpha:0.0:0.0:0.95|comp_alpha:0.99:0.90:0.999|tip_thr:0.79:0.30:1.20|" +
+  "dir_l:-1.0:-1.0:1.0|dir_r:-1.0:-1.0:1.0";
+const HELP = {
+  boost: "motor gain: scales every motor command",
+  trim_l: "extra gain, left motor",
+  trim_r: "extra gain, right motor",
+  pitch_off: "added to pitch before policy (rad; + = back bias)",
+  deadband: "ignore small motor commands",
+  alpha: "action low-pass (higher = smoother, more lag)",
+  comp_alpha: "complementary filter (training used 0.99)",
+  tip_thr: "motors stop beyond this pitch (rad)",
+  dir_l: "left motor direction",
+  dir_r: "right motor direction",
+};
+
+const buf = { t:[], policy:[], state:[], pitch:[], rate:[], vl:[], vr:[], al:[], ar:[] };
+const CHARTS = [
+  { title: "Pitch (rad)", series: [["pitch","#2a78d6","pitch"]], zero: true },
+  { title: "Pitch rate (rad/s)", series: [["rate","#2a78d6","pitch rate"]], zero: true },
+  { title: "Wheel velocity (rad/s) — notice 2.99 rad/s encoder steps", series: [["vl","#2a78d6","left"],["vr","#e8710a","right"]], zero: true },
+  { title: "Policy action, before motor gain (-1..1)", series: [["al","#2a78d6","left"],["ar","#e8710a","right"]], zero: true, fixed: [-1, 1] },
+];
+
+let paused = false, dragging = null, lastT = null, pushCount = 0;
+let info = { policies: DEFAULT_POLICIES, limits: DEFAULT_LIMITS };
+let params = {}, limits = {};
+let mode = "idle"; // "idle" | "serial" | "replay"
+
+// Web Serial state
+let port = null, writer = null, reader = null, serialAlive = false;
+let recRows = null, recLabel = "";
+
+// Replay state
+let replayData = null, replayIdx = 0, replayPaused = false, replayTimer = null;
+
+function banner(msg, isErr = false) {
+  const b = $("banner");
+  b.style.display = msg ? "block" : "none";
+  b.className = isErr ? "err" : "";
+  b.innerHTML = msg || "";
+}
+
+function logLine(text) {
+  const d = document.createElement("div");
+  d.textContent = new Date().toLocaleTimeString() + "  " + text;
+  $("log").prepend(d);
+  while ($("log").children.length > 100) $("log").lastChild.remove();
+}
+
+function clearBuffer() {
+  for (const k in buf) buf[k].length = 0;
+  lastT = null;
+  updateWindowStats();
+}
+
+// ---- Charts
+CHARTS.forEach(c => { c.el = document.createElement("canvas"); $("charts").appendChild(c.el); });
+
+function draw() {
+  const n = buf.t.length, winMs = +$("win").value * 1000;
+  const tEnd = n ? buf.t[n - 1] : 0, tStart = tEnd - winMs;
+  let i0 = n;
+  while (i0 > 0 && buf.t[i0 - 1] >= tStart) i0--;
+  const dpr = devicePixelRatio || 1;
+
+  for (const c of CHARTS) {
+    const cv = c.el, w = cv.clientWidth, h = cv.clientHeight;
+    if (!w || !h) continue;
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
+      cv.width = Math.round(w * dpr);
+      cv.height = Math.round(h * dpr);
+    }
+    const g = cv.getContext("2d");
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.clearRect(0, 0, w, h);
+
+    const L = 54, R = 10, T = 22, B = 18, pw = w - L - R, ph = h - T - B;
+    let lo = Infinity, hi = -Infinity;
+    for (const s of c.series) {
+      for (let i = i0; i < n; i++) {
+        const v = buf[s[0]][i];
+        if (v < lo) lo = v;
+        if (v > hi) hi = v;
+      }
+    }
+    if (c.fixed) { lo = c.fixed[0]; hi = c.fixed[1]; }
+    else {
+      if (!isFinite(lo)) { lo = -1; hi = 1; }
+      if (c.zero) { lo = Math.min(lo, 0); hi = Math.max(hi, 0); }
+      const pad = (hi - lo) * 0.08 || 0.1;
+      lo -= pad; hi += pad;
+    }
+    const X = t => L + (t - tStart) / winMs * pw;
+    const Y = v => T + (1 - (v - lo) / (hi - lo)) * ph;
+
+    // Motors-running shading
+    g.fillStyle = "rgba(18,128,92,0.09)";
+    let run0 = null;
+    for (let i = i0; i <= n; i++) {
+      const on = i < n && buf.state[i] === 1;
+      if (on && run0 === null) run0 = i;
+      if (!on && run0 !== null) {
+        const x0 = X(Math.max(buf.t[run0], tStart));
+        const x1 = X(buf.t[i - 1]);
+        g.fillRect(x0, T, Math.max(1, x1 - x0), ph);
+        run0 = null;
+      }
+    }
+
+    // Policy switch markers
+    g.strokeStyle = "#98a2b3"; g.setLineDash([4, 3]); g.lineWidth = 1;
+    for (let i = Math.max(i0, 1); i < n; i++) {
+      if (buf.policy[i] !== buf.policy[i - 1]) {
+        const xp = X(buf.t[i]);
+        g.beginPath(); g.moveTo(xp, T); g.lineTo(xp, T + ph); g.stroke();
+      }
+    }
+    g.setLineDash([]);
+
+    // Grid & axes
+    g.strokeStyle = "#eceff3"; g.fillStyle = "#667085"; g.font = "11px system-ui"; g.textAlign = "right";
+    for (let k = 0; k <= 4; k++) {
+      const v = lo + (hi - lo) * k / 4, y = Y(v);
+      g.beginPath(); g.moveTo(L, y); g.lineTo(L + pw, y); g.stroke();
+      g.fillText(v.toFixed(Math.abs(hi - lo) < 2 ? 3 : 1), L - 5, y + 4);
+    }
+    if (lo < 0 && hi > 0) {
+      g.strokeStyle = "#c9ced6";
+      g.beginPath(); g.moveTo(L, Y(0)); g.lineTo(L + pw, Y(0)); g.stroke();
+    }
+    g.textAlign = "center";
+    for (let k = 0; k <= 4; k++) {
+      g.fillText((-(winMs / 1000) * (1 - k / 4)).toFixed(0) + " s", L + pw * k / 4, h - 4);
+    }
+
+    // Series traces
+    for (const s of c.series) {
+      g.strokeStyle = s[1]; g.lineWidth = 1.6; g.beginPath();
+      const arr = buf[s[0]];
+      const step = Math.max(1, Math.floor((n - i0) / (pw * 1.5)));
+      let first = true;
+      for (let i = i0; i < n; i += step) {
+        const x = X(buf.t[i]), y = Y(arr[i]);
+        if (first) { g.moveTo(x, y); first = false; } else g.lineTo(x, y);
+      }
+      g.stroke();
+    }
+
+    // Title & live legend
+    g.textAlign = "left"; g.fillStyle = "#1c2430"; g.font = "600 12px system-ui";
+    g.fillText(c.title, L, 14);
+    let lx = L + g.measureText(c.title).width + 14;
+    g.font = "12px system-ui";
+    for (const s of c.series) {
+      g.fillStyle = s[1]; g.fillRect(lx, 7, 12, 3); lx += 16;
+      g.fillStyle = "#1c2430";
+      const cur = n ? buf[s[0]][n - 1] : 0;
+      const txt = s[2] + " " + cur.toFixed(3);
+      g.fillText(txt, lx, 14);
+      lx += g.measureText(txt).width + 12;
+    }
+  }
+}
+
+function updateWindowStats(loopUs, drops) {
+  const n = buf.t.length;
+  if (!n) {
+    $("stAct").textContent = "—"; $("stPitch").textContent = "—";
+    $("stWvel").textContent = "—"; $("stLoop").textContent = "—";
+    return;
+  }
+  const winMs = +$("win").value * 1000;
+  const tStart = buf.t[n - 1] - winMs;
+  let i0 = n;
+  while (i0 > 0 && buf.t[i0 - 1] >= tStart) i0--;
+  let sumAbsA = 0, sumP2 = 0, sumW = 0, sumW2 = 0, cnt = 0;
+  for (let i = i0; i < n; i++) {
+    sumAbsA += 0.5 * (Math.abs(buf.al[i]) + Math.abs(buf.ar[i]));
+    sumP2 += buf.pitch[i] * buf.pitch[i];
+    const wv = 0.5 * (buf.vl[i] + buf.vr[i]);
+    sumW += wv; sumW2 += wv * wv;
+    cnt++;
+  }
+  if (cnt) {
+    const meanW = sumW / cnt;
+    const stdW = Math.sqrt(Math.max(0, sumW2 / cnt - meanW * meanW));
+    $("stAct").textContent = (sumAbsA / cnt).toFixed(3);
+    $("stPitch").textContent = (Math.sqrt(sumP2 / cnt) * 57.2958).toFixed(2) + "°";
+    $("stWvel").textContent = stdW.toFixed(2) + " rad/s";
+  }
+  if (loopUs !== undefined) {
+    $("stLoop").textContent = (loopUs / 1000).toFixed(2) + " ms / " + drops;
+  }
+}
+
+function pushSample(r) {
+  const [t, policy, motors, state, pitch, rate, vl, vr, al, ar, loopUs, drops] = r;
+  if (lastT !== null && t < lastT - 1000) clearBuffer();
+  lastT = t;
+  buf.t.push(t); buf.policy.push(policy); buf.state.push(state);
+  buf.pitch.push(pitch); buf.rate.push(rate);
+  buf.vl.push(vl); buf.vr.push(vr); buf.al.push(al); buf.ar.push(ar);
+  if (buf.t.length > MAXN) for (const k in buf) buf[k].shift();
+
+  if (recRows && mode === "serial") {
+    const extra = PARAM_COLS.map(k => params[k] !== undefined ? params[k] : "");
+    recRows.push(r.concat(extra).join(","));
+    if (recRows.length % 25 === 0) $("recInfo").innerHTML = `Recording <b>${recLabel}</b> (${recRows.length} rows)`;
+  }
+
+  if (pushCount++ % 10 === 0) {
+    const sb = $("stateBox");
+    sb.textContent = STATES[state] || "UNKNOWN";
+    sb.className = "state" + (state === 1 ? " run" : state === 2 ? " tip" : state === 3 ? " wait" : "");
+    $("pitchNow").textContent = "pitch " + (pitch * 57.2958).toFixed(1) + "°";
+    $("timing").textContent = "loop " + (loopUs / 1000).toFixed(2) + " / 5.00 ms, drops " + drops;
+    document.querySelectorAll("#policies button").forEach((b, i) => b.classList.toggle("on", i === policy));
+    updateWindowStats(loopUs, drops);
+  }
+}
+
+function rafLoop() { if (!paused) draw(); requestAnimationFrame(rafLoop); }
+requestAnimationFrame(rafLoop);
+
+// ---- Policies & Parameters UI
+function buildPolicies() {
+  const names = (info.policies || DEFAULT_POLICIES).split("|");
+  $("policies").innerHTML = "";
+  names.forEach((n, i) => {
+    const b = document.createElement("button");
+    b.textContent = i + ": " + n;
+    b.disabled = mode !== "serial";
+    b.onclick = () => sendCmd("Y " + i);
+    $("policies").appendChild(b);
+  });
+}
+
+function buildParams() {
+  limits = {};
+  $("params").innerHTML = "";
+  for (const item of (info.limits || DEFAULT_LIMITS).split("|")) {
+    if (!item) continue;
+    const [name, def, lo, hi] = item.split(":");
+    limits[name] = { def: +def, lo: +lo, hi: +hi };
+    if (params[name] === undefined) params[name] = +def;
+  }
+  for (const name in limits) {
+    const l = limits[name];
+    const div = document.createElement("div");
+    div.className = "param";
+    div.id = "p_" + name;
+    const isDir = name.startsWith("dir_");
+    const step = isDir ? 2 : (l.hi - l.lo) / 400;
+    div.innerHTML =
+      `<label><span>${name}<small>${HELP[name] || ""}</small></span><span class="v"></span></label>` +
+      `<div class="ctl">${
+        isDir
+          ? `<select><option value="-1">-1</option><option value="1">+1</option></select>`
+          : `<input type="range" min="${l.lo}" max="${l.hi}" step="${step}" value="${l.def}">` +
+            `<input type="number" min="${l.lo}" max="${l.hi}" step="${step}" value="${l.def}">`
+      }<button title="Reset to deployed default">reset</button></div>`;
+    const sendVal = v => sendCmd(`S ${name} ${(+v).toFixed(4)}`);
+    const [a, b] = div.querySelectorAll("input"), sel = div.querySelector("select");
+    if (sel) {
+      sel.onchange = () => sendVal(sel.value);
+    } else {
+      let timer = null;
+      a.oninput = () => {
+        b.value = a.value; dragging = name;
+        clearTimeout(timer); timer = setTimeout(() => sendVal(a.value), 50);
+      };
+      a.onchange = () => { dragging = null; };
+      b.onchange = () => { a.value = b.value; sendVal(b.value); };
+    }
+    div.querySelector("button").onclick = () => sendVal(l.def);
+    $("params").appendChild(div);
+  }
+  showParams();
+  updateControlsEnabled();
+}
+
+function showParams() {
+  for (const name in params) {
+    const div = $("p_" + name);
+    if (!div || name === dragging || !limits[name]) continue;
+    const v = params[name], l = limits[name], sel = div.querySelector("select");
+    if (sel) sel.value = String(v < 0 ? -1 : 1);
+    else {
+      const [a, b] = div.querySelectorAll("input");
+      a.value = v; b.value = +v.toFixed(4);
+    }
+    const diff = Math.abs(v - l.def) > 1e-4;
+    div.querySelector(".v").textContent = (+v).toFixed(4) + (diff ? `  (def ${l.def})` : "");
+    div.classList.toggle("changed", diff);
+  }
+}
+
+function updateControlsEnabled() {
+  const live = mode === "serial";
+  $("btnConnect").disabled = live || !("serial" in navigator);
+  $("btnDisconnect").disabled = !live;
+  $("motorOn").disabled = !live;
+  $("motorOff").disabled = !live;
+  $("resetAll").disabled = !live;
+  $("recStart").disabled = !live || !!recRows;
+  $("recStop").disabled = !live || !recRows;
+  document.querySelectorAll("#policies button").forEach(b => b.disabled = !live);
+  document.querySelectorAll("#params input, #params select, #params button").forEach(el => el.disabled = !live);
+}
+
+// ---- Firmware Protocol Parser (identical to dashboard_server.py)
+function handleLine(line) {
+  const kind = line.slice(0, 2);
+  if (kind === "T,") {
+    const v = line.split(",").slice(1);
+    if (v.length !== FIELDS.length) return;
+    const row = [
+      parseInt(v[0], 10), parseInt(v[1], 10), parseInt(v[2], 10), parseInt(v[3], 10),
+      parseFloat(v[4]), parseFloat(v[5]), parseFloat(v[6]), parseFloat(v[7]),
+      parseFloat(v[8]), parseFloat(v[9]), parseInt(v[10], 10), parseInt(v[11], 10)
+    ];
+    if (row.some(Number.isNaN)) return;
+    pushSample(row);
+  } else if (kind === "P,") {
+    for (const item of line.split(",").slice(1)) {
+      const [k, val] = item.split("=");
+      if (k && val !== undefined) params[k] = parseFloat(val);
+    }
+    showParams();
+  } else if (kind === "I,") {
+    const parsed = {};
+    for (const item of line.split(",").slice(1)) {
+      const idx = item.indexOf("=");
+      if (idx > 0) parsed[item.slice(0, idx)] = item.slice(idx + 1);
+    }
+    if (parsed.limits) {
+      info = parsed;
+      buildPolicies();
+      buildParams();
+      logLine("firmware connected (calib=" + (parsed.calib || "?") + ")");
+    }
+  } else if (kind === "B,") {
+    const [, mv, lvl] = line.split(",");
+    $("battery").textContent = "battery " + lvl + "%" + (+mv > 0 ? " " + (+mv / 1000).toFixed(2) + " V" : "");
+  } else if (kind === "E,") {
+    logLine(line.slice(2));
+  }
+}
+
+// ---- Web Serial Connection
+const enc = new TextEncoder();
+async function sendCmd(line) {
+  if (mode !== "serial" || !writer) return;
+  try { await writer.write(enc.encode(line + "\n")); }
+  catch (e) { logLine("serial write error: " + e.message); }
+}
+
+async function connectSerial() {
+  if (!("serial" in navigator)) {
+    banner("Web Serial API requires Chrome or Edge on desktop (HTTPS or localhost). You can still use Replay / Load CSV below.", true);
+    return;
+  }
+  stopReplay();
+  try {
+    port = await navigator.serial.requestPort();
+    await port.open({ baudRate: BAUD });
+    writer = port.writable.getWriter();
+    serialAlive = true;
+    mode = "serial";
+    clearBuffer();
+    $("dotMode").className = "dot ok";
+    $("connText").textContent = "USB Serial @ " + BAUD;
+    banner("");
+    updateControlsEnabled();
+    logLine("serial port opened (waiting 2 s for ESP32 boot)...");
+    setTimeout(() => sendCmd("?"), 2000);
+    readSerialLoop();
+  } catch (e) {
+    if (e.name !== "NotFoundError") logLine("connect failed: " + e.message);
+  }
+}
+
+async function readSerialLoop() {
+  const dec = new TextDecoderStream();
+  const pipeDone = port.readable.pipeTo(dec.writable).catch(() => {});
+  reader = dec.readable.getReader();
+  let partial = "";
+  try {
+    while (serialAlive) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      partial += value;
+      const lines = partial.split(/\r?\n/);
+      partial = lines.pop();
+      for (const l of lines) {
+        const s = l.trim();
+        if (s) handleLine(s);
+      }
+    }
+  } catch (e) {
+    if (serialAlive) logLine("serial disconnected: " + e.message);
+  } finally {
+    try { reader.releaseLock(); } catch (_) {}
+    await pipeDone;
+    if (serialAlive) disconnectSerial();
+  }
+}
+
+async function disconnectSerial() {
+  if (recRows) stopRecording();
+  serialAlive = false;
+  try { await sendCmd("M 0"); } catch (_) {}
+  try { if (reader) await reader.cancel(); } catch (_) {}
+  try { if (writer) { writer.releaseLock(); writer = null; } } catch (_) {}
+  try { if (port) { await port.close(); port = null; } } catch (_) {}
+  mode = "idle";
+  $("dotMode").className = "dot";
+  $("connText").textContent = "Disconnected";
+  updateControlsEnabled();
+  logLine("serial closed");
+}
+
+setInterval(() => { if (mode === "serial") sendCmd("H"); }, 300);
+window.addEventListener("beforeunload", () => { if (mode === "serial") sendCmd("M 0"); });
+
+// ---- Recording (browser CSV download)
+function startRecording() {
+  recLabel = ($("label").value || "bala2_run").replace(/[^A-Za-z0-9_-]+/g, "_").slice(0, 40);
+  recRows = [];
+  $("recInfo").innerHTML = `Recording <b>${recLabel}</b> (0 rows)`;
+  updateControlsEnabled();
+  logLine("recording started: " + recLabel);
+}
+
+function stopRecording() {
+  if (!recRows) return;
+  const header = `# label ${recLabel}; started ${new Date().toISOString()}; policies ${info.policies || DEFAULT_POLICIES}\n` +
+    FIELDS.concat(PARAM_COLS).join(",") + "\n";
+  const blob = new Blob([header + recRows.join("\n") + "\n"], { type: "text/csv" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `${recLabel}_${new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19)}.csv`;
+  a.click();
+  logLine(`saved ${a.download} (${recRows.length} rows)`);
+  recRows = null;
+  $("recInfo").textContent = "Not recording. Downloads a 100 Hz self-describing CSV with active parameters.";
+  updateControlsEnabled();
+}
+
+// ---- CSV Replay (built-in logs or uploaded file)
+function parseCsv(text) {
+  const lines = text.split(/\r?\n/).map(l => l.trim()).filter(l => l && !l.startsWith("#"));
+  if (lines.length < 2) throw new Error("CSV has no data rows");
+  const hdr = lines[0].split(",");
+  const idx = name => hdr.indexOf(name);
+  const fIdx = FIELDS.map(idx);
+  if (fIdx.some(i => i < 0)) throw new Error("CSV missing required telemetry columns");
+  const pIdx = PARAM_COLS.map(idx);
+  const rows = [], rowParams = [];
+  for (let r = 1; r < lines.length; r++) {
+    const c = lines[r].split(",");
+    if (c.length < FIELDS.length) continue;
+    const vals = fIdx.map((i, k) => (k < 4 || k >= 10) ? parseInt(c[i], 10) : parseFloat(c[i]));
+    if (vals.some(Number.isNaN)) continue;
+    rows.push(vals);
+    const prm = {};
+    pIdx.forEach((pi, k) => { if (pi >= 0 && c[pi] !== "") prm[PARAM_COLS[k]] = parseFloat(c[pi]); });
+    rowParams.push(prm);
+  }
+  return { rows, rowParams };
+}
+
+function startReplay(name, parsed) {
+  if (mode === "serial") disconnectSerial();
+  stopReplay();
+  replayData = parsed;
+  replayIdx = 0;
+  replayPaused = false;
+  mode = "replay";
+  clearBuffer();
+  params = Object.assign({}, replayData.rowParams[0]);
+  showParams();
+  $("dotMode").className = "dot replay";
+  $("connText").textContent = "Replay: " + name;
+  $("replayName").textContent = name;
+  $("replayScrub").max = Math.max(0, replayData.rows.length - 1);
+  $("replayScrub").value = 0;
+  $("replayToggle").textContent = "Pause";
+  $("replayBar").classList.add("active");
+  banner("");
+  updateControlsEnabled();
+  logLine(`replaying ${name} (${replayData.rows.length} rows, ${(replayData.rows.length / 100).toFixed(1)} s)`);
+  tickReplay();
+}
+
+function tickReplay() {
+  if (mode !== "replay" || !replayData) return;
+  const speed = parseFloat($("replaySpeed").value) || 1.0;
+  if (!replayPaused) {
+    const stepRows = Math.max(1, Math.round(speed * 2)); // 20 ms tick = 2 rows @ 100 Hz
+    for (let k = 0; k < stepRows; k++) {
+      if (replayIdx >= replayData.rows.length) {
+        replayIdx = 0;
+        clearBuffer();
+      }
+      pushSample(replayData.rows[replayIdx]);
+      if (replayIdx % 25 === 0) {
+        Object.assign(params, replayData.rowParams[replayIdx]);
+        showParams();
+      }
+      replayIdx++;
+    }
+    $("replayScrub").value = replayIdx;
+    $("replayTime").textContent = `${(replayIdx / 100).toFixed(1)} / ${(replayData.rows.length / 100).toFixed(1)} s`;
+  }
+  replayTimer = setTimeout(tickReplay, 20);
+}
+
+function seekReplay(targetIdx) {
+  if (!replayData) return;
+  clearBuffer();
+  const winRows = Math.min(targetIdx, +$("win").value * 100);
+  const start = Math.max(0, targetIdx - winRows);
+  for (let i = start; i <= targetIdx && i < replayData.rows.length; i++) pushSample(replayData.rows[i]);
+  Object.assign(params, replayData.rowParams[Math.min(targetIdx, replayData.rows.length - 1)]);
+  showParams();
+  replayIdx = targetIdx;
+  $("replayTime").textContent = `${(replayIdx / 100).toFixed(1)} / ${(replayData.rows.length / 100).toFixed(1)} s`;
+  draw();
+}
+
+function stopReplay() {
+  if (replayTimer) { clearTimeout(replayTimer); replayTimer = null; }
+  replayData = null;
+  $("replayBar").classList.remove("active");
+  if (mode === "replay") {
+    mode = "idle";
+    $("dotMode").className = "dot";
+    $("connText").textContent = "Disconnected";
+    updateControlsEnabled();
+  }
+}
+
+async function loadBundledCsv(filename, label) {
+  try {
+    const res = await fetch("data/" + filename);
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    startReplay(label, parseCsv(await res.text()));
+  } catch (e) {
+    banner(`Could not auto-fetch <code>data/${filename}</code> (browser blocks fetch on file:// URLs). Use <b>Load CSV…</b> or serve via GitHub Pages / <code>python -m http.server</code>.`, true);
+  }
+}
+
+// ---- Wire up buttons
+$("btnConnect").onclick = connectSerial;
+$("btnDisconnect").onclick = disconnectSerial;
+$("replayBase").onclick = () => loadBundledCsv("baseline_v2_s43.csv", "baseline_v2_s43 (31 s hardware run)");
+$("replayPriv").onclick = () => loadBundledCsv("privileged_s44.csv", "privileged_s44 (25 s hardware run)");
+$("csvUpload").onchange = async ev => {
+  const f = ev.target.files[0];
+  if (!f) return;
+  try { startReplay(f.name, parseCsv(await f.text())); }
+  catch (e) { banner("CSV parse error: " + e.message, true); }
+  ev.target.value = "";
+};
+$("replayToggle").onclick = () => {
+  replayPaused = !replayPaused;
+  $("replayToggle").textContent = replayPaused ? "Resume" : "Pause";
+};
+$("replayScrub").oninput = ev => seekReplay(parseInt(ev.target.value, 10));
+$("replayStop").onclick = stopReplay;
+$("motorOn").onclick = () => {
+  if (confirm("Hold the BALA2 upright (or wheels off the ground) before enabling motors. Start motors?")) sendCmd("M 1");
+};
+$("motorOff").onclick = () => sendCmd("M 0");
+addEventListener("keydown", e => {
+  if (e.code === "Space" && mode === "serial" && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) {
+    e.preventDefault(); sendCmd("M 0");
+  }
+});
+$("resetAll").onclick = () => sendCmd("D");
+$("recStart").onclick = startRecording;
+$("recStop").onclick = stopRecording;
+$("pause").onclick = () => { paused = !paused; $("pause").textContent = paused ? "Resume plots" : "Pause plots"; };
+$("clearBuf").onclick = clearBuffer;
+$("png").onclick = () => {
+  const w = CHARTS[0].el.width, h = CHARTS[0].el.height, out = document.createElement("canvas");
+  out.width = w; out.height = h * CHARTS.length;
+  const g = out.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, out.width, out.height);
+  CHARTS.forEach((c, i) => g.drawImage(c.el, 0, i * h));
+  const a = document.createElement("a");
+  a.href = out.toDataURL("image/png");
+  a.download = "bala2_plots_" + new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19) + ".png";
+  a.click();
+};
+
+// ---- Init
+buildPolicies();
+buildParams();
+if (!("serial" in navigator)) {
+  banner("Web Serial API not detected in this browser — live USB tuning requires Chrome or Edge. Hardware CSV replay works in any browser.");
+}
+// Auto-start replay of privileged_s44 when served over HTTP(S) (e.g. GitHub Pages)
+if (location.protocol.startsWith("http")) {
+  loadBundledCsv("privileged_s44.csv", "privileged_s44 (25 s hardware run)");
+}
+</script>
+</body>
+</html>

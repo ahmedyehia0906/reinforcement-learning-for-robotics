@@ -204,9 +204,7 @@ screenshot shows the plots replaying `privileged_s44.csv` (note the quantization
 
 ![dashboard plots](docs/dashboard_plots.png)
 
-It needs a small Python server (`pyserial`) to reach the serial port, so it can not be hosted as a static page, and
-there is no GitHub Pages version. Run `python dashboard/dashboard_server.py --replay results/hardware/privileged_s44.csv`
-to try it without a robot. Details, protocol and flashing: `dashboard/README.md`.
+A standalone static Web Serial + CSV replay version also lives at [`docs/index.html`](../../../docs/index.html) (works directly over USB serial in Chrome/Edge without a Python server, and can be hosted on GitHub Pages). For the local `pyserial` server, run `python dashboard/dashboard_server.py --replay results/hardware/privileged_s44.csv` to try it without a robot. Details, protocol and flashing: `dashboard/README.md`.
 
 ## Limitations
 

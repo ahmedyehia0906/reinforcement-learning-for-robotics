@@ -103,11 +103,14 @@ Offline analysis of the recorded 100 Hz robot logs ([`quantization_check.py`](wo
 
 ## Live ESP32 Telemetry & Tuning Dashboard
 
-Built a local browser dashboard ([`dashboard/`](workspace/software/07-privileged-critic/dashboard/)) communicating over `921600`-baud serial (`balance_bot_dashboard.ino` + `dashboard_server.py` + `dashboard.html`):
+Two interfaces speak the same `921600`-baud serial protocol (`balance_bot_dashboard.ino`):
+- **Standalone Web Serial & Replay Dashboard ([`docs/index.html`](docs/index.html)):** Zero-backend single-file HTML page (ready for GitHub Pages) that connects directly to the BALA2 over USB via the browser **Web Serial API** (Chrome/Edge) with live policy hot-switching, all 10 sim-to-real tuning sliders, in-browser CSV recording, live window stats, and one-click interactive replay of `baseline_v2_s43.csv` and `privileged_s44.csv` (or any local CSV).
+- **Local Python Bridge ([`dashboard/`](workspace/software/07-privileged-critic/dashboard/)):** `dashboard_server.py` + `dashboard.html` for `pyserial` serial bridging and automatic saving to `hardware_logs/`.
+
+Features across both dashboards:
 - **Live policy switching** between 3 flashed actors (`deployed`, `privileged_s44`, `baseline_v2_s43`) without reflashing.
-- **Real-time parameter sliders** (motor boost, L/R trim, pitch offset, deadband, filter coefficients, tip threshold) logged in every CSV telemetry row.
-- **Safety features:** Motors disabled at boot + `1.5 s` host heartbeat watchdog.
-- **Hardware-free replay mode:** Inspect real hardware logs directly in the browser without a robot.
+- **Real-time parameter sliders** (`boost`, `trim_l`, `trim_r`, `pitch_off`, `deadband`, `alpha`, `comp_alpha`, `tip_thr`, `dir_l`, `dir_r`) logged in every CSV telemetry row.
+- **Safety features:** Motors disabled at boot + `1.5 s` host heartbeat watchdog + spacebar emergency stop.
 
 <p align="center">
   <img src="workspace/software/07-privileged-critic/docs/dashboard_plots.png" alt="Live telemetry dashboard replaying privileged_s44.csv" width="760"/>
@@ -119,8 +122,13 @@ Built a local browser dashboard ([`dashboard/`](workspace/software/07-privileged
 
 Full experiment details, tables, and scripts are documented in [`workspace/software/07-privileged-critic/README.md`](workspace/software/07-privileged-critic/README.md).
 
-### Try the Telemetry Dashboard Without Hardware (Replay Mode)
+### Try the Interactive Dashboard Without Hardware (Web Serial + Replay)
 ```bash
+# Static HTML dashboard (Web Serial + built-in CSV replay, zero Python dependencies):
+python -m http.server 8000 --directory docs
+# then open http://localhost:8000 in Chrome or Edge
+
+# Or via the pyserial dashboard server in replay mode:
 cd workspace/software/07-privileged-critic
 python dashboard/dashboard_server.py --replay results/hardware/privileged_s44.csv
 ```

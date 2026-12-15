@@ -156,6 +156,10 @@ shared. This is a descriptive check, not a clean test.
 - **Interpretation:** one run each, under unrecorded conditions, so this is **not a ranking**. Logs:
   `results/hardware/*.csv`.
 
+| Baseline (`baseline_v2_s43`, first 12 s) | Privileged (`privileged_s44`, first 12 s) |
+| :---: | :---: |
+| <img src="docs/hardware_baseline.gif" alt="Baseline hardware run" width="260"/> | <img src="docs/hardware_privileged.gif" alt="Privileged hardware run" width="260"/> |
+
 ![hardware comparison](results/hardware/hardware_compare.png)
 
 ### 5. Quantization check

@@ -39,12 +39,13 @@
 <body>
 <header>
   <h1>Balance bot dashboard</h1>
-  <span><span class="dot" id="dotRobot"></span><span id="robotText">robot: connecting</span></span>
+  <span><span class="dot" id="dotRobot"></span><span id="robotText">waiting for the server</span></span>
   <span id="stateBox" class="state">MOTORS OFF</span>
   <span class="mute" id="battery"></span>
   <span class="mute" id="timing"></span>
   <span class="mute" id="pitchNow"></span>
 </header>
+<div id="banner" style="display:none;background:#fee4e2;color:#912018;padding:10px 16px;font-weight:600"></div>
 <main>
 <div>
   <div class="card">
@@ -177,8 +178,15 @@ function push(r) {
 push.n = 0; let stateNow = 0, policyNow = 0;
 function logLine(text) { const d = document.createElement("div"); d.textContent = new Date().toLocaleTimeString() + "  " + text; $("log").prepend(d); while ($("log").children.length > 80) $("log").lastChild.remove(); }
 
+const DEFAULT_POLICIES = "deployed|privileged_s44|baseline_v2_s43";
+function banner(text) { $("banner").style.display = text ? "block" : "none"; $("banner").innerHTML = text || ""; }
+const SERVED = location.protocol.startsWith("http");
+if (!SERVED) {      // opened by double-clicking the file: the page needs the server
+  banner('This page was opened as a file, so it cannot reach the robot. Run <code>dashboard\\start_dashboard.ps1</code>, then open <a href="http://127.0.0.1:8765">http://127.0.0.1:8765</a>');
+  fetch("http://127.0.0.1:8765/state", { mode:"no-cors" }).then(() => location.replace("http://127.0.0.1:8765/")).catch(() => {});
+}
 function buildPolicies() {
-  const names = (info.policies || "").split("|"); $("policies").innerHTML = "";
+  const names = (info.policies || DEFAULT_POLICIES).split("|"); $("policies").innerHTML = "";
   names.forEach((n, i) => { const b = document.createElement("button"); b.textContent = i + ": " + n; b.onclick = () => cmd("Y " + i); $("policies").appendChild(b); });
 }
 function buildParams() {
@@ -239,6 +247,7 @@ async function loadLogs() {
 }
 function connect() {
   const es = new EventSource("/events");
+  es.onopen = () => { banner(""); cmd("?"); };
   es.onmessage = ev => {
     const m = JSON.parse(ev.data);
     if (m.k === "T") push(m.v);
@@ -248,9 +257,11 @@ function connect() {
     else if (m.k === "B") $("battery").textContent = "battery " + m.v.level + "%" + (m.v.mv > 0 ? " " + (m.v.mv/1000).toFixed(2) + " V" : "");
     else if (m.k === "E") logLine(m.v);
   };
-  es.onerror = () => { $("dotRobot").className = "dot bad"; $("robotText").textContent = "server: reconnecting"; };
+  es.onerror = () => { $("dotRobot").className = "dot bad"; $("robotText").textContent = "server: not reachable";
+    if (SERVED) banner('Cannot reach the dashboard server. Run <code>dashboard\\start_dashboard.ps1</code> and keep its window open.'); };
 }
-connect();
+buildPolicies();
+if (SERVED) connect();
 setInterval(() => cmd("H"), 300);                       // heartbeat: robot stops motors if this stops
 window.addEventListener("beforeunload", () => navigator.sendBeacon("/cmd", "M 0"));
 

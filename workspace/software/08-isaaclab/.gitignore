@@ -6,3 +6,4 @@ runs/
 results/videos/*.mp4
 results/videos/*_frame.png
 assets/bala2_*.urdf
+build/

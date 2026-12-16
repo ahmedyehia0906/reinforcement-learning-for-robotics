@@ -1,0 +1,22 @@
+--- 07-privileged-critic/dashboard/firmware/balance_bot_dashboard/balance_bot_dashboard.ino	2026-12-15 11:32:22.458937800 +0100
++++ 08-isaaclab/firmware/balance_bot_dashboard_isaac/balance_bot_dashboard_isaac.ino	2026-12-16 15:04:26.445276000 +0100
+@@ -20,15 +20,17 @@
+ #include "actor_0.h"
+ #include "actor_1.h"
+ #include "actor_2.h"
++#include "actor_3.h"
+ #include "bala.h"
+ 
+-const int NUM_POLICIES = 3;
+-const char* POLICY_NAMES[NUM_POLICIES] = {"deployed", "privileged_s44", "baseline_v2_s43"};
++const int NUM_POLICIES = 4;
++const char* POLICY_NAMES[NUM_POLICIES] = {"deployed", "baseline_v2_s43", "isaac_baseline", "isaac_privileged"};
+ 
+ static inline void run_policy(int n, const float* obs, float* out) {
+   switch (n) {
+     case 1: actor1_forward(obs, out); break;
+     case 2: actor2_forward(obs, out); break;
++    case 3: actor3_forward(obs, out); break;
+     default: actor0_forward(obs, out); break;
+   }
+ }

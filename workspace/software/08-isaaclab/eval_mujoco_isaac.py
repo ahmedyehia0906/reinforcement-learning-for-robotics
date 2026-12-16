@@ -22,13 +22,16 @@ import eval_robustness as er  # noqa: E402  (unchanged upstream-of-this-task mod
 
 
 def job(item):
-    (name, path), friction_fixed, grid_only = item
-    if friction_fixed:
+    (name, path), friction_fixed, grid_only, no_joint_friction = item
+    if friction_fixed or no_joint_friction:
         from balance_bot_env_friction_fix import FrictionFixedBalanceBotEnv
         import common
 
         def make_env(dr):
-            return FrictionFixedBalanceBotEnv(mjcf_path=common.MJCF_PATH, domain_rand=dr)
+            env = (FrictionFixedBalanceBotEnv if friction_fixed else er.BalanceBotEnv)(mjcf_path=common.MJCF_PATH, domain_rand=dr)
+            if no_joint_friction:
+                env.model.dof_frictionloss[:] = 0.0    # stress test: no dry friction in the wheel joints
+            return env
         er.make_env = make_env
     if grid_only:
         er.DELAYS, er.PUSH_IMPULSES = [0], [0.0025]
@@ -42,6 +45,7 @@ def main():
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--friction-fixed", action="store_true")
     parser.add_argument("--grid-only", action="store_true")
+    parser.add_argument("--no-joint-friction", action="store_true", help="stress test: set the MJCF wheel-joint frictionloss to 0")
     args = parser.parse_args()
     policies = [tuple(a.split("=", 1)) for a in args.actors]
     policies = [(n, str(Path(p).resolve())) for n, p in policies]
@@ -50,10 +54,10 @@ def main():
         existing = json.loads(args.out.read_text()).get("policies", {})
     todo = [p for p in policies if p[0] not in existing]
     with ProcessPoolExecutor(args.jobs) as pool:
-        for name, res in pool.map(job, [(p, args.friction_fixed, args.grid_only) for p in todo]):
+        for name, res in pool.map(job, [(p, args.friction_fixed, args.grid_only, args.no_joint_friction) for p in todo]):
             existing[name] = res
             meta = {"episodes": er.EPISODES, "steps": er.STEPS, "base_seed": er.BASE_SEED, "gains": er.GAINS, "masses": er.MASSES,
-                    "delays": er.DELAYS, "push_impulses": er.PUSH_IMPULSES, "friction_fixed": args.friction_fixed}
+                    "delays": er.DELAYS, "push_impulses": er.PUSH_IMPULSES, "friction_fixed": args.friction_fixed, "no_joint_friction": args.no_joint_friction}
             args.out.write_text(json.dumps({"meta": meta, "policies": existing}))
     print("wrote", args.out)
 

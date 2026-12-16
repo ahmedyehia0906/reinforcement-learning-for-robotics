@@ -1,0 +1,6 @@
+balance_bot_fixes_isaac_baseline: identical to balance_bot_fixes except actor.h (and the .ino file renamed to match the folder)
+balance_bot_fixes_isaac_privileged: identical to balance_bot_fixes except actor.h (and the .ino file renamed to match the folder)
+balance_bot_dashboard_isaac: see firmware/dashboard_diff.txt
+compile balance_bot_dashboard_isaac: OK application image 547,248 bytes
+compile balance_bot_fixes_isaac_baseline: OK application image 504,048 bytes
+compile balance_bot_fixes_isaac_privileged: OK application image 504,048 bytes

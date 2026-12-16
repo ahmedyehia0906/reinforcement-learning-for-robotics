@@ -53,7 +53,8 @@ while pending or active:
         t0, log = active[name]
         done = (HERE / "runs/isaac" / name / "DONE").exists()
         err = log / "err.log"
-        crashed = err.exists() and "Windows fatal exception" in err.read_text(errors="replace")[:20000]
+        text = err.read_text(errors="replace") if err.exists() else ""
+        crashed = "Windows fatal exception" in text[:20000] or "Traceback (most recent call last)" in text
         stale = (log / "out.log").exists() and time.time() - (log / "out.log").stat().st_mtime > 900
         if done:
             print(time.strftime("%H:%M:%S"), "finished", name, f"{time.time() - t0:.0f}s", flush=True)

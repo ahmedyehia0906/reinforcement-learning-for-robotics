@@ -39,8 +39,11 @@ def launch(name, variant, seed):
         "--snapshots-per-phase", str(args.snapshots_per_phase), "--out", out, "--kit_args=--/app/vulkan=false"])
     cmd = (f".\\start_job.ps1 -Name {name} -Script train_isaac.py -WorkDir 'reinforcement-learning-for-robotics\\workspace\\software\\08-isaaclab' "
            f"-ScriptArgs {script_args}")
-    r = subprocess.run(["powershell", "-NoProfile", "-Command", cmd], cwd=str(RL), capture_output=True, text=True)
-    log_dir = [l for l in r.stdout.splitlines() if "\\jobs\\" in l][-1].strip()
+    tmp = HERE / "runs" / f"launch_{name}.txt"
+    tmp.parent.mkdir(exist_ok=True)
+    with open(tmp, "w") as f:   # a file, not a pipe: the job inherits no pipe and the call returns at once
+        subprocess.run(["powershell", "-NoProfile", "-Command", cmd], cwd=str(RL), stdout=f, stderr=subprocess.STDOUT)
+    log_dir = [l for l in tmp.read_text().splitlines() if "\\jobs\\" in l][-1].strip()
     print(time.strftime("%H:%M:%S"), "started", name, flush=True)
     active[name] = (time.time(), Path(log_dir))
 

@@ -2,3 +2,7 @@ assets/usd*/
 __pycache__/
 results/parity_stats_*.npz
 results/*.npz.tmp
+runs/
+results/videos/*.mp4
+results/videos/*_frame.png
+assets/bala2_*.urdf

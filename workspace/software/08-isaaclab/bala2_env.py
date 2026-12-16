@@ -132,6 +132,8 @@ class Bala2Env(DirectRLEnv):
         self.stats = {"n": 0, "ret": 0.0, "len": 0.0, "falls": 0}
         self.gain_override = None   # evaluation: fixed motor gain per env (tensor of size num_envs)
         self.mass_override = None   # evaluation: fixed chassis mass scale per env
+        self.no_reset = False       # video playback: robots that tip over stay down instead of being reset
+        self.fallen = torch.zeros(n, dtype=torch.bool, device=dev)
         self.kick_override = None   # parity checks: fixed initial pitch rate
         self.push_override = None   # parity checks: (n, 3) world-frame chassis force for the next step
         self.action_override = None # parity checks: (n, 2) actions to apply instead of the policy's (open loop)
@@ -144,17 +146,33 @@ class Bala2Env(DirectRLEnv):
                 static_friction=GROUND_FRICTION, dynamic_friction=GROUND_FRICTION, restitution=0.0),
             color=(0.3, 0.4, 0.5))
         ground.func("/World/ground", ground)
+        self._paint_robot()
         self.scene.clone_environments(copy_from_source=False)
         if self.device == "cpu":
             self.scene.filter_collisions(global_prim_paths=["/World/ground"])
         self.scene.articulations["robot"] = self.robot
-        light = sim_utils.DomeLightCfg(intensity=2500.0, color=(0.85, 0.85, 0.9))
+        light = sim_utils.DomeLightCfg(intensity=1500.0, color=(0.85, 0.85, 0.9))
         light.func("/World/Light", light)
 
     def consume_stats(self):
         s, self.stats = self.stats, {"n": 0, "ret": 0.0, "len": 0.0, "falls": 0}
         n = max(s["n"], 1)
         return {"episodes": s["n"], "mean_return": s["ret"] / n, "mean_length": s["len"] / n, "fall_fraction": s["falls"] / n}
+
+    def _paint_robot(self):
+        """Bind colours to the robot's visual meshes (the URDF importer leaves them white): red chassis, dark wheels."""
+        import omni.usd
+        from pxr import UsdShade
+        stage = omni.usd.get_context().get_stage()
+        looks = {"chassis": ("/World/Looks/chassis_red", (0.87, 0.23, 0.16)), "wheel": ("/World/Looks/wheel_black", (0.08, 0.08, 0.09))}
+        for key, (path, rgb) in looks.items():
+            cfg = sim_utils.PreviewSurfaceCfg(diffuse_color=rgb, roughness=0.6)
+            cfg.func(path, cfg)
+        for link, key in (("chassis", "chassis"), ("wheel_left", "wheel"), ("wheel_right", "wheel")):
+            prim = stage.GetPrimAtPath(f"/World/envs/env_0/Robot/{link}/visuals")
+            if prim.IsValid():
+                material = UsdShade.Material(stage.GetPrimAtPath(looks[key][0]))
+                UsdShade.MaterialBindingAPI.Apply(prim).Bind(material, UsdShade.Tokens.strongerThanDescendants)
 
     def set_phase(self, phase: int):
         self.phase = phase
@@ -269,6 +287,9 @@ class Bala2Env(DirectRLEnv):
         self.c_quat, self.c_gyro_y, self.c_wheel, self.c_vsite = quat.clone(), w_b[:, 1].clone(), wheel.clone(), vsite.clone()
         self.c_fwd = self._forward_velocity()
         terminated = torch.abs(self.noisy_pitch) > TIP_RAD
+        if self.no_reset:
+            self.fallen |= terminated
+            terminated = torch.zeros_like(terminated)
         time_out = self.episode_length_buf >= self.max_episode_length - 1
         return terminated, time_out
 
@@ -292,7 +313,6 @@ class Bala2Env(DirectRLEnv):
     def _reset_idx(self, env_ids):
         if env_ids is None or len(env_ids) == 0:
             return
-        super()._reset_idx(env_ids)
         ph, dev = self.ph, self.device
         k = len(env_ids)
         env_ids_t = env_ids if isinstance(env_ids, torch.Tensor) else torch.as_tensor(env_ids, device=dev)
@@ -303,6 +323,7 @@ class Bala2Env(DirectRLEnv):
             self.stats["len"] += float(self.episode_length_buf[env_ids_t][started].sum())
             self.stats["falls"] += int(self.reset_terminated[env_ids_t][started].sum())
         self.ep_ret[env_ids_t] = 0.0
+        super()._reset_idx(env_ids)
         # ---- domain randomization draws
         u = lambda lo_hi: torch.rand(k, device=dev) * (lo_hi[1] - lo_hi[0]) + lo_hi[0]
         if ph.mass_range != (1.0, 1.0):

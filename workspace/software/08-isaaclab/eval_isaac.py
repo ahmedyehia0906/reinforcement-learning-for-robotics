@@ -68,17 +68,22 @@ for path in args.actors:
     torch.manual_seed(args.seed)
     obs, _ = env.reset()
     fell = torch.zeros(n_envs, dtype=torch.bool, device=dev)
+    act_abs = torch.zeros(n_envs, device=dev)
     for step in range(args.steps):
         with torch.no_grad():
             a = net(obs["policy"])
         obs, _, term, _, _ = env.step(a)
         fell |= term
+        act_abs += a.abs().mean(-1)
+    pos = (env.robot.data.root_link_pos_w - env.scene.env_origins)[:, :2].norm(dim=-1)
+    drift = torch.where(fell, torch.full_like(pos, float('nan')), pos).view(len(GAINS), len(MASSES), args.episodes)
     rate = fell.float().view(len(GAINS), len(MASSES), args.episodes).mean(-1).cpu().numpy()
     g = np.array(GAINS)[:, None]; m = np.array(MASSES)[None, :]
     inr = (g >= 0.6) & (m >= 0.8 - 1e-9) & (m <= 1.2 + 1e-9)
     results[path] = {"grid": rate.tolist(), "whole": float(rate.mean()), "in_range": float(rate[inr].mean()),
-                     "gain06": float(rate[GAINS.index(0.6)].mean())}
-    print("RES", path, "whole %.3f in-range %.3f gain0.6 %.3f" % (results[path]["whole"], results[path]["in_range"], results[path]["gain06"]), flush=True)
+                     "gain06": float(rate[GAINS.index(0.6)].mean()),
+                     "drift_m": float(np.nanmean(drift.cpu().numpy())), "mean_abs_action": float((act_abs / args.steps).mean())}
+    print("RES", path, "whole %.3f in-range %.3f gain0.6 %.3f drift %.2f m |a| %.3f" % (results[path]["whole"], results[path]["in_range"], results[path]["gain06"], results[path]["drift_m"], results[path]["mean_abs_action"]), flush=True)
     args.out.write_text(json.dumps({"gains": GAINS, "masses": MASSES, "episodes": args.episodes, "steps": args.steps, "results": results}))
 sys.stdout.flush()
 os._exit(0)

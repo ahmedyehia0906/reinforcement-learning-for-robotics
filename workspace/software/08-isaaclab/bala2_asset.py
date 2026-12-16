@@ -33,13 +33,14 @@ def make_urdf(wheel_collider: str = "mesh") -> Path:
             text = pat.sub(lambda m: m.group(1) + cyl, text, count=1)
     out = HERE / "assets" / f"bala2_{wheel_collider}.urdf"
     out.parent.mkdir(exist_ok=True)
-    out.write_text(text)
+    if not out.exists() or out.read_text() != text:   # avoid rewriting while another process reads it
+        out.write_text(text)
     return out
 
 
 def make_cfg(wheel_collider: str = "cylinder") -> ArticulationCfg:
     cfg = _BASE_CFG.copy()
-    cfg.spawn = _BASE_CFG.spawn.replace(asset_path=str(make_urdf(wheel_collider)), usd_dir=str(HERE / "assets" / f"usd_{wheel_collider}"),
+    cfg.spawn = _BASE_CFG.spawn.replace(asset_path=str(make_urdf(wheel_collider)), usd_dir=str(HERE / "assets" / f"usd_{wheel_collider}_{__import__('os').getpid()}"),
                                         force_usd_conversion=True)
     return cfg
 

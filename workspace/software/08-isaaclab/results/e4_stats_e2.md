@@ -1,4 +1,4 @@
-n = 9 baseline, 9 privileged runs. Mean [min, max]; p = exact two-sided Mann-Whitney U, delta = Cliff's delta (privileged vs baseline, + means privileged larger), CI = bootstrap 95% CI of the mean difference.
+n = 10 baseline, 10 privileged runs. Mean [min, max]; p = exact two-sided Mann-Whitney U, delta = Cliff's delta (privileged vs baseline, + means privileged larger), CI = bootstrap 95% CI of the mean difference.
 
 | metric | baseline | privileged | diff (priv - base) [95% CI] | p | Cliff's delta |
 |---|---|---|---|---|---|
@@ -7,9 +7,9 @@ n = 9 baseline, 9 privileged runs. Mean [min, max]; p = exact two-sided Mann-Whi
 | falls, outside training range | 0.000 [0.000, 0.000] | 0.000 [0.000, 0.000] | +0.000 [+0.000, +0.000] | 1.000 | +0.00 |
 | falls, gain 0.6 | 0.000 [0.000, 0.000] | 0.000 [0.000, 0.000] | +0.000 [+0.000, +0.000] | 1.000 | +0.00 |
 | falls, gain 0.4 | 0.000 [0.000, 0.000] | 0.000 [0.000, 0.000] | +0.000 [+0.000, +0.000] | 1.000 | +0.00 |
-| final drift (m) | 0.019 [0.004, 0.044] | 0.016 [0.005, 0.065] | -0.003 [-0.017, +0.013] | 0.724 | -0.11 |
-| mean abs pitch (rad) | 0.014 [0.004, 0.024] | 0.012 [0.004, 0.024] | -0.002 [-0.008, +0.005] | 0.724 | -0.11 |
-| mean abs action | 0.059 [0.050, 0.073] | 0.058 [0.044, 0.086] | -0.001 [-0.010, +0.008] | 0.659 | -0.14 |
+| final drift (m) | 0.018 [0.004, 0.044] | 0.016 [0.005, 0.065] | -0.002 [-0.015, +0.013] | 1.000 | +0.00 |
+| mean abs pitch (rad) | 0.013 [0.004, 0.024] | 0.013 [0.004, 0.024] | -0.000 [-0.006, +0.006] | 0.910 | +0.04 |
+| mean abs action | 0.060 [0.050, 0.073] | 0.057 [0.044, 0.086] | -0.003 [-0.010, +0.006] | 0.345 | -0.26 |
 | falls, delay 2 | 0.000 [0.000, 0.000] | 0.000 [0.000, 0.000] | +0.000 [+0.000, +0.000] | 1.000 | +0.00 |
 | falls, delay 3 | 0.000 [0.000, 0.000] | 0.000 [0.000, 0.000] | +0.000 [+0.000, +0.000] | 1.000 | +0.00 |
-| largest push survived (N s) | 0.037 [0.028, 0.040] | 0.035 [0.025, 0.040] | -0.001 [-0.006, +0.003] | 0.560 | -0.16 |
+| largest push survived (N s) | 0.037 [0.028, 0.040] | 0.036 [0.025, 0.040] | -0.001 [-0.005, +0.003] | 0.709 | -0.10 |

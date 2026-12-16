@@ -6,9 +6,9 @@
 | MuJoCo / CPU (6 runs in parallel) | privileged | 42 | not within the 28M-step budget | - | 0.222 / 0.451 |
 | MuJoCo / CPU (6 runs in parallel) | privileged | 43 | not within the 28M-step budget | - | 0.174 / 0.405 |
 | MuJoCo / CPU (6 runs in parallel) | privileged | 44 | not within the 28M-step budget | - | 0.000 / 0.261 |
-| Isaac Lab (32768 envs) | baseline | 1 | phase 4 | 2.5 min | 0.000 / 0.000 |
-| Isaac Lab (32768 envs) | baseline | 2 | phase 4 | 2.7 min | 0.000 / 0.000 |
-| Isaac Lab (32768 envs) | baseline | 3 | phase 4 | 2.7 min | 0.000 / 0.000 |
-| Isaac Lab (32768 envs) | privileged | 1 | phase 4 | 2.5 min | 0.000 / 0.000 |
-| Isaac Lab (32768 envs) | privileged | 2 | phase 4 | 2.7 min | 0.000 / 0.000 |
-| Isaac Lab (32768 envs) | privileged | 3 | phase 4 | 2.7 min | 0.000 / 0.000 |
+| Isaac Lab (32768 envs) | baseline | 1 | phase 1 | 0.6 min | 0.000 / 0.000 |
+| Isaac Lab (32768 envs) | baseline | 2 | phase 1 | 0.7 min | 0.000 / 0.000 |
+| Isaac Lab (32768 envs) | baseline | 3 | phase 1 | 0.7 min | 0.000 / 0.000 |
+| Isaac Lab (32768 envs) | privileged | 1 | phase 1 | 0.6 min | 0.000 / 0.000 |
+| Isaac Lab (32768 envs) | privileged | 2 | phase 1 | 0.7 min | 0.000 / 0.000 |
+| Isaac Lab (32768 envs) | privileged | 3 | phase 1 | 0.7 min | 0.000 / 0.000 |

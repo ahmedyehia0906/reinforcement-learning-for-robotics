@@ -128,6 +128,10 @@ class Bala2Env(DirectRLEnv):
         self.com_chassis = torch.tensor([0.0, 0.0, 0.017], device=dev)
         self.body_mass0 = None  # filled lazily from the physics view
         self.stale_sensors = False  # True = MuJoCo's one-step-stale sensors; False (default) = fresh post-step gyro and wheel velocity, which matched MuJoCo's closed loop better (see parity_report.md)
+        self.ep_ret = torch.zeros(n, device=dev)
+        self.stats = {"n": 0, "ret": 0.0, "len": 0.0, "falls": 0}
+        self.gain_override = None   # evaluation: fixed motor gain per env (tensor of size num_envs)
+        self.mass_override = None   # evaluation: fixed chassis mass scale per env
         self.kick_override = None   # parity checks: fixed initial pitch rate
         self.push_override = None   # parity checks: (n, 3) world-frame chassis force for the next step
         self.action_override = None # parity checks: (n, 2) actions to apply instead of the policy's (open loop)
@@ -146,6 +150,11 @@ class Bala2Env(DirectRLEnv):
         self.scene.articulations["robot"] = self.robot
         light = sim_utils.DomeLightCfg(intensity=2500.0, color=(0.85, 0.85, 0.9))
         light.func("/World/Light", light)
+
+    def consume_stats(self):
+        s, self.stats = self.stats, {"n": 0, "ret": 0.0, "len": 0.0, "falls": 0}
+        n = max(s["n"], 1)
+        return {"episodes": s["n"], "mean_return": s["ret"] / n, "mean_length": s["len"] / n, "fall_fraction": s["falls"] / n}
 
     def set_phase(self, phase: int):
         self.phase = phase
@@ -268,8 +277,10 @@ class Bala2Env(DirectRLEnv):
         pos = self.robot.data.root_link_pos_w - self.scene.env_origins
         yaw_rate = self.robot.data.root_link_ang_vel_b[:, 2]
         action_pen = ph.action_coef * torch.sum(self.applied ** 2, dim=-1)
-        return (1.0 - ph.pitch_coef * self.noisy_pitch ** 2 - action_pen
-                - ph.position_coef * (pos[:, 0] ** 2 + pos[:, 1] ** 2) - ph.yaw_coef * torch.abs(yaw_rate))
+        r = (1.0 - ph.pitch_coef * self.noisy_pitch ** 2 - action_pen
+             - ph.position_coef * (pos[:, 0] ** 2 + pos[:, 1] ** 2) - ph.yaw_coef * torch.abs(yaw_rate))
+        self.ep_ret += r
+        return r
 
     def _get_observations(self):
         out = {"policy": self.obs_actor.clone()}
@@ -285,6 +296,13 @@ class Bala2Env(DirectRLEnv):
         ph, dev = self.ph, self.device
         k = len(env_ids)
         env_ids_t = env_ids if isinstance(env_ids, torch.Tensor) else torch.as_tensor(env_ids, device=dev)
+        started = self.episode_length_buf[env_ids_t] > 0   # envs that actually ran an episode (not the very first reset)
+        if started.any():
+            self.stats["n"] += int(started.sum())
+            self.stats["ret"] += float(self.ep_ret[env_ids_t][started].sum())
+            self.stats["len"] += float(self.episode_length_buf[env_ids_t][started].sum())
+            self.stats["falls"] += int(self.reset_terminated[env_ids_t][started].sum())
+        self.ep_ret[env_ids_t] = 0.0
         # ---- domain randomization draws
         u = lambda lo_hi: torch.rand(k, device=dev) * (lo_hi[1] - lo_hi[0]) + lo_hi[0]
         if ph.mass_range != (1.0, 1.0):
@@ -293,6 +311,10 @@ class Bala2Env(DirectRLEnv):
             self.fric_scale[env_ids_t] = u(ph.friction_range)
         if ph.gain_range != (1.0, 1.0):
             self.gain[env_ids_t] = u(ph.gain_range)
+        if self.gain_override is not None:
+            self.gain[env_ids_t] = self.gain_override[env_ids_t]
+        if self.mass_override is not None:
+            self.mass_scale[env_ids_t] = self.mass_override[env_ids_t]
         if ph.delay_max > 0:
             self.delay[env_ids_t] = torch.randint(0, ph.delay_max + 1, (k,), device=dev)
         else:

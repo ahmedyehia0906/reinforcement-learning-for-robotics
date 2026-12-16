@@ -1,0 +1,8 @@
+{"num_envs": 64, "phase": 7, "horizon": 24, "sim_sps": 3257.3687140723528, "train_sps": 2765.3137282507546, "train_iter_s": 0.5554523468017578, "torch_max_mem_mb": 18.60302734375, "gpu_used_mb": 3438.0}
+{"num_envs": 256, "phase": 7, "horizon": 24, "sim_sps": 12427.454256203531, "train_sps": 9345.104151743115, "train_iter_s": 0.6574565569559733, "torch_max_mem_mb": 22.955078125, "gpu_used_mb": 3444.0}
+{"num_envs": 1024, "phase": 7, "horizon": 24, "sim_sps": 46920.01319669558, "train_sps": 27750.526512637985, "train_iter_s": 0.8856048186620077, "torch_max_mem_mb": 23.78173828125, "gpu_used_mb": 3572.0}
+{"num_envs": 4096, "phase": 7, "horizon": 24, "sim_sps": 130985.17754954907, "train_sps": 62047.14247563693, "train_iter_s": 1.584343711535136, "torch_max_mem_mb": 34.74755859375, "gpu_used_mb": 3994.0}
+{"num_envs": 8192, "phase": 7, "horizon": 24, "sim_sps": 226645.43708338082, "train_sps": 73679.02254754535, "train_iter_s": 2.6684393088022866, "torch_max_mem_mb": 53.80029296875, "gpu_used_mb": 4586.0}
+{"num_envs": 16384, "phase": 7, "horizon": 24, "sim_sps": 283247.63278824603, "train_sps": 106779.18850880543, "train_iter_s": 3.682515343030294, "torch_max_mem_mb": 90.65478515625, "gpu_used_mb": 5786.0}
+{"num_envs": 32768, "phase": 7, "horizon": 24, "sim_sps": 357008.60222725465, "train_sps": 174336.2374968784, "train_iter_s": 4.511007070541382, "torch_max_mem_mb": 167.11572265625, "gpu_used_mb": 8038.0}
+{"num_envs": 65536, "phase": 7, "horizon": 24, "sim_sps": 412287.765268405, "train_sps": 253539.291848944, "train_iter_s": 6.203630169232686, "torch_max_mem_mb": 315.53466796875, "gpu_used_mb": 12378.0}

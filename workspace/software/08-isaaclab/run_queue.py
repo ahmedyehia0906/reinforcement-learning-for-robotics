@@ -41,9 +41,15 @@ def launch(name, variant, seed):
            f"-ScriptArgs {script_args}")
     tmp = HERE / "runs" / f"launch_{name}.txt"
     tmp.parent.mkdir(exist_ok=True)
-    with open(tmp, "w") as f:   # a file, not a pipe: the job inherits no pipe and the call returns at once
-        subprocess.run(["powershell", "-NoProfile", "-Command", cmd], cwd=str(RL), stdout=f, stderr=subprocess.STDOUT)
-    log_dir = [l for l in tmp.read_text().splitlines() if "\\jobs\\" in l][-1].strip()
+    for attempt in range(3):   # PowerShell occasionally returns without output; try again
+        with open(tmp, "w") as f:   # a file, not a pipe: the job inherits no pipe and the call returns at once
+            subprocess.run(["powershell", "-NoProfile", "-Command", cmd], cwd=str(RL), stdout=f, stderr=subprocess.STDOUT)
+        found = [l for l in tmp.read_text(errors="replace").splitlines() if "\\jobs\\" in l]
+        if found:
+            break
+        print(time.strftime("%H:%M:%S"), "launch of", name, "gave no job folder, retrying", flush=True)
+        time.sleep(60)
+    log_dir = found[-1].strip()
     print(time.strftime("%H:%M:%S"), "started", name, flush=True)
     active[name] = (time.time(), Path(log_dir))
 

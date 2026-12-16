@@ -1,2 +1,4 @@
-assets/usd/
+assets/usd*/
 __pycache__/
+results/parity_stats_*.npz
+results/*.npz.tmp

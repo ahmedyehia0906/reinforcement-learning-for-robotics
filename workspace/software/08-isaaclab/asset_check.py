@@ -45,4 +45,6 @@ try:
     print("viscous:", v.get_dof_viscous_frictions()[0].tolist())
 except Exception as e:
     print("viscous n/a", e)
-app.close()
+import os, sys
+sys.stdout.flush()
+os._exit(0)   # app.close() can hang on Windows; results are already written

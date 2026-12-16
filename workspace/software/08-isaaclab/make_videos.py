@@ -18,7 +18,7 @@ RL = HERE.parents[3]
 FFMPEG = imageio_ffmpeg.get_ffmpeg_exe()
 
 
-def render(name, actor, label, out, envs=256, spacing=0.5, seconds=12, extra=()):
+def render(name, actor, label, out, envs=256, spacing=0.5, seconds=12, extra=("--cam-height", "4.6")):
     out_path = HERE / out
     if out_path.exists():
         return
@@ -29,12 +29,19 @@ def render(name, actor, label, out, envs=256, spacing=0.5, seconds=12, extra=())
     tmp = HERE / "runs" / f"launch_{name}.txt"
     with open(tmp, "w") as f:
         subprocess.run(["powershell", "-NoProfile", "-Command", cmd], cwd=str(RL), stdout=f, stderr=subprocess.STDOUT)
+    log = sorted((RL / "jobs").glob(f"{name}_*"))[-1] / "out.log"
     t0 = time.time()
-    while not out_path.exists() or time.time() - out_path.stat().st_mtime < 5:
-        time.sleep(5)
-        if time.time() - t0 > 900:
+    while True:
+        text = log.read_text(errors="replace") if log.exists() else ""
+        if "WROTE" in text:
+            break
+        err = log.parent / "err.log"
+        if err.exists() and "Traceback (most recent call last)" in err.read_text(errors="replace"):
+            raise RuntimeError(f"rendering {out} failed, see {err}")
+        if time.time() - t0 > 1200:
             raise RuntimeError(f"timeout rendering {out}")
-    time.sleep(5)
+        time.sleep(5)
+    time.sleep(3)
 
 
 def caption_frames(text):

@@ -29,6 +29,12 @@ parser.add_argument("--phase", type=int, default=7)
 parser.add_argument("--resolution", type=int, nargs=2, default=[1920, 1080])
 parser.add_argument("--cam-height", type=float, default=0.0, help="0 = automatic")
 parser.add_argument("--pullback", action="store_true", help="slowly move the camera back during the clip")
+parser.add_argument("--side", action="store_true", help="camera on the -y side looking along +y (x motion horizontal)")
+parser.add_argument("--cam-back", type=float, default=0.0, help="0 = automatic")
+parser.add_argument("--kick", type=float, default=None, help="fixed initial pitch rate (rad/s)")
+parser.add_argument("--push-at", type=float, default=None, help="time (s) of one horizontal push on every robot")
+parser.add_argument("--push-n", type=float, default=0.3, help="push force (N, one step)")
+parser.add_argument("--no-caption-standing", action="store_true")
 parser.add_argument("--seed", type=int, default=7)
 AppLauncher.add_app_launcher_args(parser)
 args = parser.parse_args()
@@ -55,6 +61,8 @@ cfg.seed = args.seed
 cfg.viewer.resolution = tuple(args.resolution)
 env = Bala2Env(cfg, render_mode="rgb_array")
 env.no_reset = True
+if args.kick is not None:
+    env.kick_override = args.kick
 dev = env.device
 torch.manual_seed(args.seed)
 
@@ -72,12 +80,12 @@ origins = env.scene.env_origins
 centre = origins.mean(0).cpu().numpy()
 extent = float((origins.max(0).values - origins.min(0).values).max())
 height = args.cam_height or max(0.8, 0.75 * extent + 0.5)
-back = 0.5 * height
+back = args.cam_back or 0.5 * height
 
 
 def set_camera(t):
     k = 1.0 + (1.2 * t if args.pullback else 0.0)
-    eye = (centre[0] - back * k, centre[1], height * k)
+    eye = (centre[0], centre[1] - back * k, height * k) if args.side else (centre[0] - back * k, centre[1], height * k)
     env.sim.set_camera_view(eye=eye, target=(centre[0], centre[1], 0.0))
 
 
@@ -95,6 +103,10 @@ every = max(1, round(200 / args.fps))
 for step in range(steps):
     with torch.no_grad():
         a = net(obs["policy"])
+    if args.push_at is not None:
+        env.push_override = torch.zeros(env.num_envs, 3, device=dev)
+        if step == int(args.push_at * 200):
+            env.push_override[:, 0] = args.push_n
     obs, _, _, _, _ = env.step(a)
     if step % every == 0:
         set_camera(step / steps)
@@ -106,7 +118,7 @@ for step in range(steps):
         standing = (torch.atan2(torch.hypot(up[:, 0], up[:, 1]), up[:, 2]) < np.radians(30)).float().mean().item()
         img = Image.fromarray(frame)
         d = ImageDraw.Draw(img)
-        text = f"{args.label}    t = {step / 200:4.1f} s    still standing: {100 * standing:3.0f}%"
+        text = f"{args.label}    t = {step / 200:4.1f} s" + ("" if args.no_caption_standing else f"    still standing: {100 * standing:3.0f}%")
         d.rectangle([20, 20, 20 + int(font.getlength(text)) + 30 if hasattr(font, "getlength") else 1200, 90], fill=(0, 0, 0))
         d.text((35, 28), text, fill=(255, 255, 255), font=font)
         writer.append_data(np.asarray(img))

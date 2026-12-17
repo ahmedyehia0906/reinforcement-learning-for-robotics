@@ -33,6 +33,7 @@ class Bridge:
         self.port, self.baud = port, baud
         self.ser = None
         self.lock = threading.Lock()
+        self.rec_lock = threading.RLock()   # recording is written by the reader thread, started/stopped by HTTP threads
         self.clients = []
         self.params, self.info = {}, {}
         self.battery = None
@@ -74,11 +75,12 @@ class Bridge:
                 return
             self.last = row
             self.broadcast({"k": "T", "v": row})
-            if self.record:
-                p = self.params
-                extra = [p.get(k, "") for k in PARAM_COLUMNS]
-                self.record[0].write(",".join(str(x) for x in row + extra) + "\n")
-                self.rows += 1
+            with self.rec_lock:
+                if self.record:
+                    p = self.params
+                    extra = [p.get(k, "") for k in PARAM_COLUMNS]
+                    self.record[0].write(",".join(str(x) for x in row + extra) + "\n")
+                    self.rows += 1
         elif kind == "P,":
             self.params = {k: float(x) for k, x in (item.split("=") for item in line.split(",")[1:])}
             self.broadcast({"k": "P", "v": self.params})
@@ -92,8 +94,9 @@ class Bridge:
             self.broadcast({"k": "B", "v": self.battery})
         elif kind == "E,":
             self.broadcast({"k": "E", "v": line[2:], "time": time.time()})
-            if self.record:
-                self.record[0].write(f"# event {self.last[0] if self.last else ''}: {line[2:]}\n")
+            with self.rec_lock:
+                if self.record:
+                    self.record[0].write(f"# event {self.last[0] if self.last else ''}: {line[2:]}\n")
 
     def start_record(self, label):
         if self.record:
@@ -105,24 +108,27 @@ class Bridge:
         f.write(f"# label {label}; started {datetime.now().isoformat(timespec='seconds')}; "
                 f"policies {self.info.get('policies', '')}\n")
         f.write(",".join(FIELDS + PARAM_COLUMNS) + "\n")
-        self.record, self.rows = (f, None, path), 0
+        with self.rec_lock:
+            self.record, self.rows = (f, None, path), 0
         self.broadcast({"k": "S", "v": self.status()})
         return path
 
     def stop_record(self):
-        if self.record:
+        with self.rec_lock:
+            if not self.record:
+                return None
             self.record[0].close()
             path = self.record[2]
             self.record = None
-            self.broadcast({"k": "S", "v": self.status()})
-            return path
+        self.broadcast({"k": "S", "v": self.status()})
+        return path
 
     def replay(self, path):
         """Stream a recorded CSV (100 Hz, looped) as if it came from the robot. Commands are refused."""
         lines = [l.strip() for l in Path(path).read_text().splitlines() if l.strip() and not l.startswith("#")]
         names, rows = lines[0].split(","), [l.split(",") for l in lines[1:]]
         first = dict(zip(names, rows[0]))
-        self.info = {"policies": "deployed|privileged_s44|baseline_v2_s43", "firmware": "replay"}
+        self.info = {"policies": "deployed|privileged_s44|baseline_v2_s43|isaac_baseline|isaac_privileged", "firmware": "replay"}
         self.params = {k: float(first[k]) for k in PARAM_COLUMNS if k in first}
         self.replaying = True
         while not self.stop:

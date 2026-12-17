@@ -20,15 +20,19 @@
 #include "actor_0.h"
 #include "actor_1.h"
 #include "actor_2.h"
+#include "actor_3.h"
+#include "actor_4.h"
 #include "bala.h"
 
-const int NUM_POLICIES = 3;
-const char* POLICY_NAMES[NUM_POLICIES] = {"deployed", "privileged_s44", "baseline_v2_s43"};
+const int NUM_POLICIES = 5;
+const char* POLICY_NAMES[NUM_POLICIES] = {"deployed", "privileged_s44", "baseline_v2_s43", "isaac_baseline", "isaac_privileged"};
 
 static inline void run_policy(int n, const float* obs, float* out) {
   switch (n) {
     case 1: actor1_forward(obs, out); break;
     case 2: actor2_forward(obs, out); break;
+    case 3: actor3_forward(obs, out); break;
+    case 4: actor4_forward(obs, out); break;
     default: actor0_forward(obs, out); break;
   }
 }

@@ -1,5 +1,9 @@
 # Hardware protocol for the Isaac Lab-trained policies
 
+**Update 2026-12-17:** use the five-policy dashboard in `07-privileged-critic/dashboard/` (slots 0-4: deployed,
+privileged_s44, baseline_v2_s43, isaac_baseline, isaac_privileged) and its "Compare policies" panel. The slot numbers
+and the four-policy sketch below are the earlier version.
+
 Nothing in this folder has been flashed. This is the plan for a controlled session; run it once, in one sitting.
 
 ## What to flash

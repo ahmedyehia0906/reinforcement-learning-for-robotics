@@ -9,6 +9,8 @@ POLICIES = [
     ("deployed", SOFT / "04-domain-randomization/balance_bot_fixes/actor.h"),
     ("privileged_s44", HERE.parent / "policies/privileged_s44_actor.h"),
     ("baseline_v2_s43", HERE.parent / "policies/baseline_v2_s43_actor.h"),
+    ("isaac_baseline", SOFT / "08-isaaclab/policies/isaac_baseline_e2_s0_actor.h"),
+    ("isaac_privileged", SOFT / "08-isaaclab/policies/isaac_privileged_e2_s5_actor.h"),
 ]
 OUT = HERE / "firmware/balance_bot_dashboard"
 

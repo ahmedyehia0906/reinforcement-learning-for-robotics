@@ -23,7 +23,7 @@ import serial
 
 HERE = Path(__file__).resolve().parent
 LOG_DIR = HERE.parent / "hardware_logs"
-COMMAND = re.compile(r"^(M [01]|Y [0-9]|S [a-z_]{1,16} -?[0-9]{1,6}(\.[0-9]{1,6})?|D|H|\?)$")
+COMMAND = re.compile(r"^(M [01]|Y [0-9]|S [a-z_]{1,16} -?[0-9]{1,6}(\.[0-9]{1,6})?|C (start|save|discard|restore)|D|H|\?)$")
 FIELDS = ["t_ms", "policy", "motors", "state", "pitch", "pitch_rate", "wheel_vel_left", "wheel_vel_right",
           "action_left", "action_right", "loop_us_max", "drops"]
 
@@ -38,6 +38,7 @@ class Bridge:
         self.params, self.info = {}, {}
         self.battery = None
         self.last = None
+        self.cal = {}        # the calibration in progress
         self.record = None   # (file, writer-lock, path)
         self.rows = 0
         self.stop = False
@@ -88,6 +89,8 @@ class Bridge:
             info = dict(item.split("=", 1) for item in line.split(",")[1:] if "=" in item)
             self.info = info
             self.broadcast({"k": "I", "v": info})
+        elif kind == "K,":
+            self.calibration(line.split(",")[1:])
         elif kind == "B,":
             mv, level = line.split(",")[1:3]
             self.battery = {"mv": int(mv), "level": int(level)}
@@ -97,6 +100,28 @@ class Bridge:
             with self.rec_lock:
                 if self.record:
                     self.record[0].write(f"# event {self.last[0] if self.last else ''}: {line[2:]}\n")
+
+    def calibration(self, v):
+        """Forward calibration lines to the page; keep a report of every calibration saved on the robot."""
+        if v[0] == "state":
+            data = {"kind": "state", "state": v[1], "progress": float(v[2])}
+        elif v[0] == "result":
+            nums = [float(x) for x in v[3:]]
+            data = {"kind": "result", "problems": int(v[1]), "n": int(v[2]), "mean_raw": nums[0:6], "std_raw": nums[6:12],
+                    "old": [int(x) for x in nums[12:18]], "new": [int(x) for x in nums[18:24]]}
+            self.cal = dict(data)
+        elif v[0] == "check":
+            data = {"kind": "check", "ok": int(v[1]), "mean": [float(x) for x in v[2:8]]}
+            self.cal["check"] = data["mean"]
+        else:
+            data = {"kind": "msg", "level": v[1], "text": ",".join(v[2:])}
+            if v[1] == "saved" and "check" in self.cal:
+                LOG_DIR.mkdir(exist_ok=True)
+                path = LOG_DIR / f"calibration_{datetime.now():%Y%m%d_%H%M%S}.json"
+                path.write_text(json.dumps(dict(self.cal, saved=datetime.now().isoformat(timespec="seconds")), indent=1))
+                data["text"] += f" Report: hardware_logs/{path.name}"
+                self.cal = {}
+        self.broadcast({"k": "K", "v": data})
 
     def start_record(self, label):
         if self.record:

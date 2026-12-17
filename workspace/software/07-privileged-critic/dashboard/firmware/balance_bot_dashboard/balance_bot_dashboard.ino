@@ -10,6 +10,7 @@
 //
 // Serial protocol, 921600 baud, one line each, '\n' terminated.
 //   host -> robot:  M 0|1   motors off/on      Y n   select policy      S name value   set a parameter
+//                   C start|save|discard|restore   screen-down IMU calibration (motors off), see calibration.h
 //                   D       reset parameters   H     heartbeat          ?              report everything
 //   robot -> host:  T,ms,policy,motors,state,pitch,rate,velL,velR,actL,actR,loop_us,drops   (100 Hz)
 //                   P,name=value,...   parameters      I,...  info      E,text   event      B,mV,level   battery
@@ -23,6 +24,7 @@
 #include "actor_3.h"
 #include "actor_4.h"
 #include "bala.h"
+#include "calibration.h"
 
 const int NUM_POLICIES = 5;
 const char* POLICY_NAMES[NUM_POLICIES] = {"deployed", "privileged_s44", "baseline_v2_s43", "isaac_baseline", "isaac_privileged"};
@@ -93,6 +95,8 @@ static void print_params() {
 static void print_info() {
   Serial.printf("I,policy=%d,motors=%d,calib=%d,policies=", policy, motors_enabled ? 1 : 0, calib_ok ? 1 : 0);
   for (int i = 0; i < NUM_POLICIES; i++) Serial.printf("%s%s", i ? "|" : "", POLICY_NAMES[i]);
+  Serial.print(",offsets=");
+  for (int i = 0; i < 6; i++) Serial.printf("%s%ld", i ? "|" : "", (long)M5.Imu.getOffsetData(i));
   Serial.print(",limits=");
   for (int i = 0; i < NUM_PARAMS; i++)
     Serial.printf("%s%s:%.4f:%.4f:%.4f", i ? "|" : "", params[i].name, params[i].def, params[i].lo, params[i].hi);
@@ -110,6 +114,11 @@ static void set_motors(bool on, const char* why) {
     Serial.println("E,refused: no IMU calibration");
     on = false;
   }
+  if (on && calrun::busy()) {
+    Serial.println("E,refused: calibration running");
+    on = false;
+  }
+  if (on) calrun::discard();   // never drive with unsaved calibration values
   if (on && !motors_enabled) {
     reset_motion_state();
     resume_at = millis() + RESET_TIME_MS;   // same pause as the original after start
@@ -129,6 +138,19 @@ static void handle_command(char* line) {
     case 'M':
       if (sscanf(line + 1, "%d", &n) == 1) set_motors(n != 0, "host");
       break;
+    case 'C': {
+      if (motors_enabled) { calrun::msg("error", "Stop the motors before calibrating."); break; }
+      bool changed = false;
+      if (strcmp(line, "C start") == 0) calrun::start();
+      else if (strcmp(line, "C save") == 0) changed = calrun::save();
+      else if (strcmp(line, "C discard") == 0) calrun::discard();
+      else if (strcmp(line, "C restore") == 0) changed = calrun::restore_previous();
+      if (changed) {
+        calib_ok = true;
+        print_info();
+      }
+      break;
+    }
     case 'Y':
       if (sscanf(line + 1, "%d", &n) == 1 && n >= 0 && n < NUM_POLICIES) {
         policy = n;
@@ -183,6 +205,7 @@ void setup() {
   Serial.println();
   Serial.println("E,Balance bot dashboard firmware, motors off");
 
+  M5.Imu.setCalibration(0, 0, 0);   // no automatic adjustment at run time
   calib_ok = M5.Imu.loadOffsetFromNVS();
   Serial.println(calib_ok ? "E,IMU calibration loaded" : "E,ERROR: no IMU calibration, motors disabled");
 
@@ -197,7 +220,7 @@ void loop() {
   unsigned long now = millis();
 
   // IMU and complementary filter, as in the original
-  M5.Imu.update();
+  bool imu_fresh = M5.Imu.update();
   auto imu_data = M5.Imu.getImuData();
   float pitch_rate = -imu_data.gyro.x * (M_PI / 180.0f);
   float accel_pitch = -atan2f(imu_data.accel.y, imu_data.accel.z);
@@ -254,6 +277,7 @@ void loop() {
   }
 
   poll_serial();
+  calrun::step(imu_fresh);
 
   unsigned long busy = micros() - step_start;
   if (busy > loop_us_max) loop_us_max = busy;

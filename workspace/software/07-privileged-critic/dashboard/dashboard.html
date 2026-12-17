@@ -72,6 +72,17 @@
     <p class="mute" id="policyNote" style="margin:8px 0 0">Policies run even with motors off, so you can tilt the robot by hand and watch the action plots.</p>
   </div>
   <div class="card">
+    <h2>IMU calibration</h2>
+    <div class="row">
+      <button id="calStart">Calibrate IMU</button>
+      <button id="calSave" style="display:none">Save to robot</button>
+      <button id="calDiscard" style="display:none">Discard</button>
+    </div>
+    <p id="calInfo" style="margin:8px 0">Lay the robot on its screen, wheels up, on a level table, then press Calibrate IMU.</p>
+    <div class="scroll"><table id="calTable"></table></div>
+    <button id="calRestore" style="margin-top:8px">Restore previous calibration</button>
+  </div>
+  <div class="card">
     <h2>Record</h2>
     <div class="row">
       <input type="text" id="label" placeholder="label, e.g. deployed_gain1.0">
@@ -284,7 +295,8 @@ function connect() {
     const m = JSON.parse(ev.data);
     if (m.k === "T") push(m.v);
     else if (m.k === "P") { params = m.v; showParams(); }
-    else if (m.k === "I") { if (m.v.limits) { info = m.v; buildPolicies(); buildParams(); } }
+    else if (m.k === "I") { if (m.v.limits) { info = m.v; buildPolicies(); buildParams(); calTable(); } }
+    else if (m.k === "K") calEvent(m.v);
     else if (m.k === "S") setStatus(m.v);
     else if (m.k === "B") $("battery").textContent = "battery " + m.v.level + "%" + (m.v.mv > 0 ? " " + (m.v.mv/1000).toFixed(2) + " V" : "");
     else if (m.k === "E") logLine(m.v);
@@ -292,6 +304,59 @@ function connect() {
   es.onerror = () => { $("dotRobot").className = "dot bad"; $("robotText").textContent = "server: not reachable";
     if (SERVED) banner('Cannot reach the dashboard server. Run <code>dashboard\\start_dashboard.ps1</code> and keep its window open.'); };
 }
+// ---- IMU calibration (the robot does the measuring; see calibration.h)
+const AXES = ["accel x","accel y","accel z","gyro x","gyro y","gyro z"];
+const CAL_PROBLEMS = [[1,"too few samples"],[2,"the robot rotated"],[4,"the robot moved"],[8,"the robot was bumped"],
+  [16,"it is not lying screen down (wheels up)"],[32,"it is tilted more than 8.6 degrees"],[64,"accel z is too far from -1 g"],[128,"a gyro bias is implausibly large"]];
+const CAL_BUSY = { settle:"Settling, do not touch", capture:"Recording, do not touch", check:"Checking the new values" };
+let calLast = null, calState = "idle";
+const calText = t => { $("calInfo").textContent = t; };
+const bias = (offset, i) => offset / 65536 / (i < 3 ? 4096 : 16.384);
+const biasText = (offset, i) => bias(offset, i).toFixed(i < 3 ? 4 : 2) + (i < 3 ? " g" : " °/s");
+function calTable() {
+  const table = $("calTable"); table.innerHTML = "";
+  const stored = (info.offsets || "").split("|").map(Number);
+  const cols = [["Stored", stored.length === 6 ? i => biasText(stored[i], i) : null]];
+  if (calLast && calLast.problems === 0) cols.push(["New", i => biasText(calLast.new[i], i)]);
+  if (calLast && calLast.check) cols.push(["Reading after", i => calLast.check[i].toFixed(i < 3 ? 4 : 2)]);
+  const shown = cols.filter(c => c[1]);
+  if (!shown.length) return;
+  const head = table.insertRow();
+  ["Bias", ...shown.map(c => c[0])].forEach(x => { const th = document.createElement("th"); th.textContent = x; head.appendChild(th); });
+  AXES.forEach((axis, i) => { const tr = table.insertRow(); tr.insertCell().textContent = axis; shown.forEach(c => tr.insertCell().textContent = c[1](i)); });
+}
+function calEvent(m) {
+  if (m.kind === "state") {
+    calState = m.state;
+    if (CAL_BUSY[m.state]) calText(CAL_BUSY[m.state] + " (" + Math.round(m.progress * 100) + "%)");
+    $("calStart").disabled = !!CAL_BUSY[m.state]; $("calRestore").disabled = !!CAL_BUSY[m.state];
+    for (const id of ["calSave","calDiscard"]) $(id).style.display = m.state === "review" ? "" : "none";
+  } else if (m.kind === "result") {
+    calLast = m;
+    if (m.problems) calText("Rejected, nothing changed: " + CAL_PROBLEMS.filter(p => m.problems & p[0]).map(p => p[1]).join("; ") + ".");
+    calTable();
+  } else if (m.kind === "check") {
+    if (calLast) calLast.check = m.mean;
+    const z = Math.abs(m.mean[5]) > 0.5 ? " Gyro z is still " + m.mean[5].toFixed(2) + " °/s; balancing does not use it." : "";
+    calText(m.ok ? "Check passed (" + (calLast ? calLast.n : "?") + " samples). Save to keep these values." + z
+                 : "Check failed, the old values are back. Try again on a steady table.");
+    calTable();
+  } else {
+    calText(m.text); logLine(m.text);
+    if (m.level === "saved") calLast = null;
+    calTable();
+  }
+}
+$("calStart").onclick = () => {
+  if (test) endTest(null, "calibration started");
+  if (stateNow !== 0) return calText("Stop the motors first.");
+  if (!confirm("Lay the robot on its screen, wheels up, on a level table. Do not touch it for 8 seconds. Start?")) return;
+  calLast = null; calTable(); calText("Starting..."); cmd("C start");
+};
+$("calSave").onclick = () => cmd("C save");
+$("calDiscard").onclick = () => { calLast = null; cmd("C discard"); };
+$("calRestore").onclick = () => { if (confirm("Put back the calibration that was stored before the last save?")) cmd("C restore"); };
+
 // ---- policy comparison: fixed-length test runs, kept in this browser
 const TEST_S = 30, SETTLE_S = 1, WHEEL_CM = 2.25, STORE = "bbCompare";
 const SIM = { deployed:"21% / 27%", privileged_s44:"26% / 29%", baseline_v2_s43:"17% / 28%", isaac_baseline:"0% / 0%", isaac_privileged:"0% / 0%" };

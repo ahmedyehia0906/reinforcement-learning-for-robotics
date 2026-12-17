@@ -11,3 +11,5 @@ results/videos/concat.txt
 results/videos/*_frame.png
 assets/bala2_*.urdf
 build/
+*.dmp
+crash_*.txt

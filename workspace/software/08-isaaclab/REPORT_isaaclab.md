@@ -2,6 +2,8 @@
 
 Simulation only. Nothing was flashed, pushed or posted. Code, data and figures are in this folder (`README.md` lists them).
 
+**Update 2026-12-17:** the two chosen Isaac policies have since been flashed. They balance on the robot and feel more stable but jerky (no telemetry recorded); see `jerk_check.py` and the root README.
+
 ## 1. Bottom line
 
 **For this robot and this PC, Isaac Lab plus rsl_rl with very large batches is clearly faster and gave policies that do

@@ -11,7 +11,7 @@ import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-RL = HERE.parents[3]   # C:\Users\ahmed\Documents\RL
+RL = HERE.parents[3]   # folder holding start_job.ps1 and env_isaaclab
 parser = argparse.ArgumentParser()
 parser.add_argument("--name-prefix", required=True)
 parser.add_argument("--variants", nargs="+", default=["baseline", "privileged"])

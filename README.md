@@ -10,6 +10,94 @@ Built on top of Shawn Hymel's `reinforcement-learning-for-robotics` codebase (Ap
 
 ---
 
+## New: Training in Isaac Lab (GPU)
+
+The same task, actor, reward, domain randomization and 7-phase curriculum, ported to **Isaac Lab** and trained on one RTX 4060 Ti with **rsl_rl** and 32,768 parallel robots. New work is in [`workspace/software/08-isaaclab/`](workspace/software/08-isaaclab/); full write-up: [`REPORT_isaaclab.md`](workspace/software/08-isaaclab/REPORT_isaaclab.md).
+
+- One 28M-step run takes about **4.5 minutes**, against 2.2 hours for a CPU MuJoCo run.
+- Sim-to-sim into the unchanged MuJoCo evaluation: **no falls** in any of 20 Isaac-trained 28M-step policies.
+- On the real robot the two chosen policies balance. They felt **much more stable, but visibly jerky**.
+- The dashboard firmware now holds **five policies**, with a 30 s comparison test and a screen-down IMU calibration button.
+
+```mermaid
+flowchart LR
+    ENV["Isaac Lab env<br/>32,768 robots on GPU"] --> PPO["rsl_rl PPO<br/>baseline or privileged critic"]
+    PPO --> HDR["actor.h<br/>same 4-input actor"]
+    HDR --> S2S["MuJoCo evaluation<br/>(sim-to-sim)"]
+    HDR --> FW["ESP32 firmware<br/>200 Hz"]
+```
+
+### Isaac Lab policies on the real robot
+
+| Isaac baseline (`isaac_baseline`) | Isaac privileged critic (`isaac_privileged`) |
+| :---: | :---: |
+| <img src="workspace/software/08-isaaclab/docs/hardware_isaac_baseline.gif" alt="Isaac Lab baseline policy on the BALA2" width="280"/> | <img src="workspace/software/08-isaaclab/docs/hardware_isaac_privileged.gif" alt="Isaac Lab privileged policy on the BALA2" width="280"/> |
+
+These are hands-on videos. No telemetry was recorded for them, so there are no hardware numbers yet.
+
+### During training
+
+**Progress of one policy** (3x speed): random policy, end of phase 1, end of phase 4, final. [Full video](workspace/software/08-isaaclab/results/videos/progress_montage.mp4).
+
+<p align="center"><img src="workspace/software/08-isaaclab/docs/training_progress.gif" alt="Training progress in Isaac Lab" width="640"/></p>
+
+**1,024 robots running the final policy with pushes** ([video](workspace/software/08-isaaclab/results/videos/scale.mp4)):
+
+<p align="center"><img src="workspace/software/08-isaaclab/docs/training_scale.gif" alt="1024 robots in Isaac Lab" width="480"/></p>
+
+**Baseline and privileged critic, same seed and conditions** ([video](workspace/software/08-isaaclab/results/videos/baseline_vs_privileged.mp4)):
+
+<p align="center"><img src="workspace/software/08-isaaclab/docs/baseline_vs_privileged.gif" alt="Baseline and privileged critic side by side" width="800"/></p>
+
+<p align="center"><img src="workspace/software/08-isaaclab/results/training_curves.png" alt="Training curves" width="760"/></p>
+
+**Throughput.** Training speed rises with the number of parallel environments, up to 70x one MuJoCo run at 65,536. Quality at a fixed 28M steps was best at 32,768.
+
+<p align="center"><img src="workspace/software/08-isaaclab/results/e1_throughput.png" alt="Throughput against number of environments" width="760"/></p>
+
+**Time to solution.** All six Isaac runs checked met the "solved" bar at the end of phase 1 (under a minute). That also shows the evaluation is easy for these policies.
+
+<p align="center"><img src="workspace/software/08-isaaclab/results/e3_time_to_solution.png" alt="Time to solution" width="760"/></p>
+
+### Sim-to-sim: Isaac Lab to MuJoCo
+
+Each Isaac-trained actor is exported to `actor.h` and run, unchanged, through the same MuJoCo evaluation used above. One actor, same push, Isaac Lab (left) and MuJoCo (right):
+
+<p align="center"><img src="workspace/software/08-isaaclab/docs/sim_to_sim.gif" alt="The same actor in Isaac Lab and in MuJoCo" width="640"/></p>
+
+| Policies (MuJoCo evaluation, mean over seeds) | Falls, whole grid | Falls, training range | Falls, delay 3 | Push survived (N·s) | Drift (m) |
+|---|---|---|---|---|---|
+| MuJoCo-trained baseline (3 seeds) | `0.260` | `0.007` | `0.000` | `0.011` | `0.198` |
+| MuJoCo-trained privileged (3 seeds) | `0.372` | `0.132` | `0.133` | `0.009` | `0.130` |
+| `deployed` (upstream ref) | `0.206` | `0.000` | `0.600` | `0.020` | `0.069` |
+| **Isaac 28M steps, baseline** (10 seeds) | `0.000` | `0.000` | `0.000` | `0.037` | `0.018` |
+| **Isaac 28M steps, privileged** (10 seeds) | `0.000` | `0.000` | `0.000` | `0.036` | `0.016` |
+| Isaac 280M steps, baseline (5 seeds) | `0.130` | `0.002` | `0.000` | `0.019` | `0.038` |
+| Isaac 280M steps, privileged (5 seeds) | `0.140` | `0.007` | `0.000` | `0.017` | `0.051` |
+
+<p align="center"><img src="workspace/software/08-isaaclab/results/sim2sim.png" alt="Sim-to-sim results" width="760"/></p>
+
+- **Privileged against baseline:** with 10 seeds each, no difference found.
+- **More steps made it worse:** at 280M steps falls came back in MuJoCo (13-14%) and were far higher inside Isaac Lab (39-86%).
+- **Not a pure simulator comparison:** the trainer and batch size also differ from the MuJoCo runs, so the gain cannot be credited to Isaac Lab alone.
+- **Parity is close, not exact** ([`parity_report.md`](workspace/software/08-isaaclab/results/parity_report.md)).
+
+### Why the Isaac policies are jerky
+
+Training never simulated the encoder: the robot reads wheel velocity in steps of 2.99 rad/s. The reward also penalizes the size of the action, not how fast it changes. The Isaac policies react about 3x harder to pitch than the older ones. In MuJoCo ([`jerk_check.py`](workspace/software/08-isaaclab/jerk_check.py), 10 episodes, no push), mean change of the motor command per step:
+
+| Policy | Smooth wheel speed | Encoder ticks |
+|---|---|---|
+| `deployed` | `0.015` | `0.048` |
+| `baseline_v2_s43` | `0.014` | `0.037` |
+| `privileged_s44` | `0.018` | `0.125` |
+| `isaac_baseline` | `0.050` | `0.349` |
+| `isaac_privileged` | `0.049` | `0.385` |
+
+In the same test `alpha = 0.5` with `boost = 0.7` brought the Isaac policies to `0.050-0.057` with no falls. This is not yet tried on the robot. Next: retrain with firmware-exact encoders and an action-change penalty.
+
+---
+
 ## Real-Hardware Balancing Results (ESP32 @ 200 Hz)
 
 Both policies exported cleanly via PyTorch → ONNX → C (`actor.h`) and balanced on the physical **M5Stack BALA2** (`3.1 ms` measured loop time within the `5.0 ms` budget, `0` dropped ticks, identical hand-tuned motor parameters):
@@ -154,6 +242,14 @@ cd workspace\software\07-privileged-critic
 .\dashboard\start_dashboard.ps1 -Port COM6
 ```
 
+### Isaac Lab Training *(optional, NVIDIA GPU)*
+Isaac Sim 5.1.0, Isaac Lab 2.3.2, rsl-rl 5.0.1. All commands are in [`workspace/software/08-isaaclab/README.md`](workspace/software/08-isaaclab/README.md).
+```powershell
+cd workspace\software\08-isaaclab
+python train_isaac.py --variant baseline --seed 1 --num-envs 32768 --out runs/isaac/e2_baseline_s1
+python jerk_check.py                 # MuJoCo Python: roughness with encoder ticks
+```
+
 ### Upstream Docker Environment *(optional)*
 ```bash
 docker build -t rl-robotics -f Dockerfile.cpu .
@@ -168,6 +264,7 @@ docker run -it --rm -p 3000:3000 -p 6006:6006 -v "${PWD}/workspace:/workspace" -
 - The upstream `deployed` reference policy was not trained or controlled in this study, and push-test impulse steps were refined (`0.0025 N·s`) after an initial look.
 - Friction randomization below `1.0` was inactive during all 12 training runs (discovered afterward).
 - Hardware data consists of one run per policy under unrecorded conditions with hand-tuned boost/trim (`boost = 1.2408`, `trim_r = 1.0425`, `deadband = 0.0053`); a closed-loop quantized-encoder simulation test remains future work.
+- Isaac Lab policies: sim-to-real is checked by hand only (no recorded telemetry); wheel-velocity quantization and motor dynamics are not modelled in training.
 
 ---
 
@@ -178,6 +275,8 @@ docker run -it --rm -p 3000:3000 -p 6006:6006 -v "${PWD}/workspace:/workspace" -
 3. **Asymmetric Actor-Critic:** L. Pinto, M. Andrychowicz, P. Welinder, W. Zaremba, and P. Abbeel, *"Asymmetric Actor Critic for Image-Based Robot Learning,"* Robotics: Science and Systems (RSS), 2018.
 4. **MuJoCo:** E. Todorov, T. Erez, and Y. Tassa, *"MuJoCo: A Physics Engine for Model-Based Control,"* IEEE/RSJ IROS, 2012.
 5. **Hardware Platform:** [M5Stack BALA2 Fire](https://docs.m5stack.com/en/app/bala2) (ESP32, 6-axis IMU, dual encoded DC motors).
+6. **Isaac Lab:** M. Mittal et al., *"Orbit: A Unified Simulation Framework for Interactive Robot Learning Environments,"* IEEE Robotics and Automation Letters, 2023.
+7. **rsl_rl:** N. Rudin, D. Hoeller, P. Reist, and M. Hutter, *"Learning to Walk in Minutes Using Massively Parallel Deep Reinforcement Learning,"* CoRL, 2021.
 
 ---
 

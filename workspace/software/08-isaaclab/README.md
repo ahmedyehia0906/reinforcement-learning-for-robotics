@@ -22,6 +22,8 @@ Everything in this folder is new; upstream files and `07-privileged-critic/` are
 | `policies/` | `actor.h` of the two Isaac-trained policies chosen for the robot |
 | `results/` | tables (MD), figures (PNG), JSON numbers, videos |
 
+**Update 2026-12-17:** the policies now run on the robot from the five-policy dashboard in `07-privileged-critic/dashboard/`. `jerk_check.py` measures how jerky each policy is when wheel velocity comes in encoder ticks. GIFs are in `docs/`.
+
 ## Reproduce (Windows, from this folder)
 
 Isaac Lab runs in the project's `env_isaaclab` Python; the MuJoCo parts in a Python with torch, mujoco and the

@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """Scale shot, sim-to-sim side-by-side (Isaac Lab and MuJoCo, one robot, same push) and baseline-vs-privileged clip."""
+import os
 import subprocess
+import sys
 from pathlib import Path
 
 from make_videos import FFMPEG, HERE, render
@@ -18,7 +20,7 @@ render("vid_s2s_isaac", f"{BASE}/phase7_actor.pt", "Isaac_Lab", f"{V}/s2s_isaac.
               "--resolution", "960", "720", "--no-caption-standing"))
 mj = HERE / V / "s2s_mujoco.mp4"
 if not mj.exists():
-    subprocess.run([r"C:\Users\ahmed\bala2\venv-train\Scripts\python.exe", "play_mujoco.py", "--actor", f"{BASE}/actor.h", "--out", f"{V}/s2s_mujoco.mp4",
+    subprocess.run([os.environ.get("MUJOCO_PYTHON", sys.executable), "play_mujoco.py", "--actor", f"{BASE}/actor.h", "--out", f"{V}/s2s_mujoco.mp4",
                     "--label", "MuJoCo", "--seconds", "8"], cwd=str(HERE), env={**__import__("os").environ, "MUJOCO_GL": "glfw", "PYTHONUTF8": "1"}, check=True)
 out = HERE / V / "sim_to_sim_side_by_side.mp4"
 subprocess.run([FFMPEG, "-y", "-i", str(HERE / V / "s2s_isaac.mp4"), "-i", str(mj), "-filter_complex", "[0:v][1:v]hstack=inputs=2", "-c:v", "libx264",

@@ -2,6 +2,8 @@
 
 Simulation only. Nothing was flashed, pushed or posted. Code, data and figures are in this folder (`README.md` lists them).
 
+**Update 2026-12-20:** a second training round with the encoder, an output filter and smoothness penalties is in `REPORT_encoder_filter.md`.
+
 **Update 2026-12-17:** the two chosen Isaac policies have since been flashed. They balance on the robot and feel more stable but jerky (no telemetry recorded); see `jerk_check.py` and the root README.
 
 ## 1. Bottom line

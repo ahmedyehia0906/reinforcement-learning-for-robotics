@@ -22,6 +22,8 @@ Everything in this folder is new; upstream files and `07-privileged-critic/` are
 | `policies/` | `actor.h` of the two Isaac-trained policies chosen for the robot |
 | `results/` | tables (MD), figures (PNG), JSON numbers, videos |
 
+**Update 2026-12-20:** a second round trains with the firmware's encoder counts, the output filter and penalties on the action change and the pitch rate: `REPORT_encoder_filter.md`, `eval_enc_filter.py`, `enc_check_isaac.py`, `summarize_enc_filter.py`, four more policies in `policies/` (`enc1`, `enc1_pen`, `enc4_pen`, `enc4_filt_pen`). The new options of `bala2_env.py` are off by default, so the earlier runs reproduce.
+
 **Update 2026-12-17:** the policies now run on the robot from the five-policy dashboard in `07-privileged-critic/dashboard/`. `jerk_check.py` measures how jerky each policy is when wheel velocity comes in encoder ticks. GIFs are in `docs/`.
 
 ## Reproduce (Windows, from this folder)

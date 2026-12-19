@@ -17,7 +17,8 @@ The same task, actor, reward, domain randomization and 7-phase curriculum, porte
 - One 28M-step run takes about **4.5 minutes**, against 2.2 hours for a CPU MuJoCo run.
 - Sim-to-sim into the unchanged MuJoCo evaluation: **no falls** in any of 20 Isaac-trained 28M-step policies.
 - On the real robot the two chosen policies balance. They felt **much more stable, but visibly jerky**.
-- The dashboard firmware now holds **five policies**, with a 30 s comparison test and a screen-down IMU calibration button.
+- The dashboard firmware now holds **nine policies**, with a 30 s comparison test, a screen-down IMU calibration button, a tunable wheel-velocity window (`vel_n`) and plots of the raw encoder signal against what the policy sees.
+- A second Isaac Lab round puts the **real encoder, the output filter and smoothness penalties into training**. In simulation it is smoother; in hands-on tests on the robot the encoder-trained policy `enc1` has been the best so far (see below).
 
 ```mermaid
 flowchart LR
@@ -94,7 +95,43 @@ Training never simulated the encoder: the robot reads wheel velocity in steps of
 | `isaac_baseline` | `0.050` | `0.349` |
 | `isaac_privileged` | `0.049` | `0.385` |
 
-In the same test `alpha = 0.5` with `boost = 0.7` brought the Isaac policies to `0.050-0.057` with no falls. This is not yet tried on the robot. Next: retrain with firmware-exact encoders and an action-change penalty.
+In the same test `alpha = 0.5` with `boost = 0.7` brought the Isaac policies to `0.050-0.057` with no falls. On the robot, a strong filter, extra boost and a deadband made the Isaac policies usable. The next section retrains with the encoder and filter inside the simulation.
+
+### Retraining with the encoder, an output filter and smoothness penalties
+
+Four variants (baseline critic, 3 seeds each, 28M steps, about 5 minutes per run), trained with the firmware's own encoder arithmetic: wheel velocity from whole encoder counts (random start position inside a count, no extra Gaussian noise), optionally over `vel_n` steps, and the output low-pass in the loop. Two reward terms were added: one on the change of the policy output between steps, one on the pitch rate above 0.5 rad/s (the old reward had none). Predictions were written before training ([`predictions_encoder_filter.md`](workspace/software/08-isaaclab/results/predictions_encoder_filter.md)); full report: [`REPORT_encoder_filter.md`](workspace/software/08-isaaclab/REPORT_encoder_filter.md).
+
+| Policy | Wheel velocity | Output filter | Penalties | Deploy with |
+|---|---|---|---|---|
+| `enc1` | encoder counts, 1 step | none | none | `vel_n` 1, `alpha` 0 |
+| `enc1_pen` | encoder counts, 1 step | none | yes | `vel_n` 1, `alpha` 0 |
+| `enc4_pen` | encoder counts, 4 steps | none | yes | `vel_n` 4, `alpha` 0 |
+| `enc4_filt_pen` | encoder counts, 4 steps | `alpha` 0.7 | yes | `vel_n` 4, `alpha` 0.7 |
+
+MuJoCo with the firmware's encoder, window, filter, deadband and boost; held-out seeds; 10 episodes of 10 s per policy. Normal motors (selected seed of each new variant; the old policies at their defaults and at the settings tuned on the robot):
+
+| Policy | Settings | Falls | Action change | Pitch wobble | Wheel speed RMS |
+|---|---|---|---|---|---|
+| `deployed` | defaults | 0/10 | `0.068` | `1.33°` | `1.15` |
+| `isaac_baseline` | defaults | 0/10 | `0.418` | `0.73°` | `1.77` |
+| `isaac_baseline` | tuned (boost 1.25, alpha 0.86, deadband 0.21, `vel_n` 4) | 0/10 | `0.0099` | `1.15°` | `0.76` |
+| **`enc1`** | defaults | 0/10 | `0.157` | `0.41°` | `0.92` |
+| `enc1_pen` | defaults | 0/10 | `0.065` | `1.24°` | `2.57` |
+| `enc4_pen` | `vel_n` 4 | 0/10 | `0.026` | `0.49°` | `4.69` |
+| **`enc4_filt_pen`** | `vel_n` 4, `alpha` 0.7 | 0/10 | `0.0086` | `0.60°` | `0.61` |
+
+<p align="center"><img src="workspace/software/08-isaaclab/results/enc_filter_eval.png" alt="New against old policies" width="760"/></p>
+
+- **The encoder alone helps a lot:** `enc1` is 2 to 3x less jerky than the first Isaac policies at default settings and needs no tuning.
+- **`enc4_filt_pen` is the smoothest on normal motors**, beating the old tuned settings without a deadband.
+- **Penalties without the output filter did not work** with the strengths chosen: `enc1_pen` and `enc4_pen` fell on normal motors in 4 of 30 runs each and drifted a lot.
+- **Weak motors with a dead zone are the weak spot.** On a weaker motor with a dead zone (gain x0.6, dead zone 0.05) the smooth policies fall, while the old tuned ones and `enc1` (with extra boost) do not. Training had no dead zone, which is the likely cause (not tested directly).
+
+<p align="center"><img src="workspace/software/08-isaaclab/results/enc_filter_falls.png" alt="Falls by motor plant" width="680"/></p>
+
+**On the robot (hands-on, no telemetry recorded for this):** the encoder-trained policy `enc1` has been the best so far, and a small deadband makes it work very well. That fits the simulation: the deadband acts like the dead zone that training did not include.
+
+**Dashboard additions:** a `vel_n` slider (wheel velocity over 1 to 8 steps), plots of the raw one-step encoder velocity against what the policy sees, a plot of the policy output against the filtered action, and the four new policies as slots 5 to 8.
 
 ---
 
@@ -248,6 +285,9 @@ Isaac Sim 5.1.0, Isaac Lab 2.3.2, rsl-rl 5.0.1. All commands are in [`workspace/
 cd workspace\software\08-isaaclab
 python train_isaac.py --variant baseline --seed 1 --num-envs 32768 --out runs/isaac/e2_baseline_s1
 python jerk_check.py                 # MuJoCo Python: roughness with encoder ticks
+# encoder, output filter and penalties in training (one run, then the firmware-style MuJoCo evaluation)
+python train_isaac.py --variant baseline --seed 0 --num-envs 32768 --enc-window 4 --act-alpha 0.7 --action-rate-coef 0.05 --pitch-rate-coef 0.02 --out runs/isaac/enc4_filt_pen_s0
+python eval_enc_filter.py --jobs 5 --out results/enc_filter_eval.json
 ```
 
 ### Upstream Docker Environment *(optional)*
@@ -264,7 +304,7 @@ docker run -it --rm -p 3000:3000 -p 6006:6006 -v "${PWD}/workspace:/workspace" -
 - The upstream `deployed` reference policy was not trained or controlled in this study, and push-test impulse steps were refined (`0.0025 N·s`) after an initial look.
 - Friction randomization below `1.0` was inactive during all 12 training runs (discovered afterward).
 - Hardware data consists of one run per policy under unrecorded conditions with hand-tuned boost/trim (`boost = 1.2408`, `trim_r = 1.0425`, `deadband = 0.0053`); a closed-loop quantized-encoder simulation test remains future work.
-- Isaac Lab policies: sim-to-real is checked by hand only (no recorded telemetry); wheel-velocity quantization and motor dynamics are not modelled in training.
+- Isaac Lab policies: sim-to-real is checked by hand only (no recorded telemetry). Wheel-velocity quantization is modelled in the second training round, but motor dynamics (dead zone, weaker gain, lag) are still not; the new smooth policies fall on weak motors in simulation.
 
 ---
 

@@ -12,7 +12,9 @@
 //   host -> robot:  M 0|1   motors off/on      Y n   select policy      S name value   set a parameter
 //                   C start|save|discard|restore   screen-down IMU calibration (motors off), see calibration.h
 //                   D       reset parameters   H     heartbeat          ?              report everything
-//   robot -> host:  T,ms,policy,motors,state,pitch,rate,velL,velR,actL,actR,loop_us,drops   (100 Hz)
+//   robot -> host:  T,ms,policy,motors,state,pitch,rate,velL,velR,actL,actR,loop_us,drops,rawVelL,rawVelR,rawActL,rawActR   (100 Hz)
+//                   velL/velR: wheel velocity the policy sees (vel_n steps); rawVel: one-step encoder difference;
+//                   actL/actR: after the action filter and deadband; rawAct: policy output
 //                   P,name=value,...   parameters      I,...  info      E,text   event      B,mV,level   battery
 //   state: 0 motors off, 1 running, 2 tipped, 3 restarting
 #include <math.h>
@@ -246,6 +248,9 @@ void loop() {
   float vel_scale = ENC_TICKS_TO_RADS / (TIMESTEP * vn);
   float wheel_vel_left  = (float)(enc_left  - enc_hist_left[old])  * vel_scale;
   float wheel_vel_right = (float)(enc_right - enc_hist_right[old]) * vel_scale;
+  int prev1 = (enc_pos - 1 + ENC_HIST) % ENC_HIST;   // the plain one-step difference, for the dashboard
+  float raw_vel_left  = (float)(enc_left  - enc_hist_left[prev1])  * ENC_TICKS_TO_RADS / TIMESTEP;
+  float raw_vel_right = (float)(enc_right - enc_hist_right[prev1]) * ENC_TICKS_TO_RADS / TIMESTEP;
 
   // Tip detection and recovery (non-blocking version of the original)
   if (fabsf(pitch) > params[P_TIP].value) tipped = true;
@@ -260,9 +265,10 @@ void loop() {
   float obs[ACTOR_OBS_SIZE] = {pitch + params[P_PITCH_OFF].value, pitch_rate, wheel_vel_left, wheel_vel_right};
   float action[ACTOR_ACTION_SIZE];
   run_policy(policy, obs, action);
-  float act[2];
+  float act[2], raw_act[2];
   for (int i = 0; i < 2; i++) {
     float a = constrain(action[i], -1.0f, 1.0f);
+    raw_act[i] = a;
     action_filtered[i] = params[P_ALPHA].value * action_filtered[i] + (1.0f - params[P_ALPHA].value) * a;
     act[i] = (fabsf(action_filtered[i]) < params[P_DEADBAND].value) ? 0.0f : action_filtered[i];
   }
@@ -294,10 +300,11 @@ void loop() {
 
   // Telemetry at 100 Hz, dropped (never blocking) when the serial buffer is full
   if ((++step_count & 1) == 0) {
-    char line[160];
-    int n = snprintf(line, sizeof(line), "T,%lu,%d,%d,%d,%.4f,%.4f,%.3f,%.3f,%.4f,%.4f,%lu,%lu\n",
+    char line[200];
+    int n = snprintf(line, sizeof(line), "T,%lu,%d,%d,%d,%.4f,%.4f,%.3f,%.3f,%.4f,%.4f,%lu,%lu,%.3f,%.3f,%.4f,%.4f\n",
                      now, policy, motors_enabled ? 1 : 0, state, pitch, pitch_rate,
-                     wheel_vel_left, wheel_vel_right, act[0], act[1], loop_us_max, drops);
+                     wheel_vel_left, wheel_vel_right, act[0], act[1], loop_us_max, drops,
+                     raw_vel_left, raw_vel_right, raw_act[0], raw_act[1]);
     if (Serial.availableForWrite() >= n) {
       Serial.write((const uint8_t*)line, n);
       loop_us_max = 0;

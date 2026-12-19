@@ -25,7 +25,7 @@ HERE = Path(__file__).resolve().parent
 LOG_DIR = HERE.parent / "hardware_logs"
 COMMAND = re.compile(r"^(M [01]|Y [0-9]|S [a-z_]{1,16} -?[0-9]{1,6}(\.[0-9]{1,6})?|C (start|save|discard|restore)|D|H|\?)$")
 FIELDS = ["t_ms", "policy", "motors", "state", "pitch", "pitch_rate", "wheel_vel_left", "wheel_vel_right",
-          "action_left", "action_right", "loop_us_max", "drops"]
+          "action_left", "action_right", "loop_us_max", "drops", "raw_vel_left", "raw_vel_right", "raw_action_left", "raw_action_right"]
 
 
 class Bridge:
@@ -68,10 +68,11 @@ class Bridge:
         kind = line[:2]
         if kind == "T,":
             v = line.split(",")[1:]
-            if len(v) != len(FIELDS):
+            if len(v) not in (12, len(FIELDS)):    # 12 = older firmware without the raw signals
                 return
             try:
                 row = [int(v[0]), int(v[1]), int(v[2]), int(v[3])] + [float(x) for x in v[4:10]] + [int(v[10]), int(v[11])]
+                row += [float(x) for x in v[12:16]] if len(v) == len(FIELDS) else [row[6], row[7], row[8], row[9]]
             except ValueError:
                 return
             self.last = row
@@ -153,6 +154,7 @@ class Bridge:
         lines = [l.strip() for l in Path(path).read_text().splitlines() if l.strip() and not l.startswith("#")]
         names, rows = lines[0].split(","), [l.split(",") for l in lines[1:]]
         first = dict(zip(names, rows[0]))
+        tel_cols = [names.index(k) for k in FIELDS if k in names]   # older logs have no raw_* columns
         self.info = {"policies": "deployed|privileged_s44|baseline_v2_s43|isaac_baseline|isaac_privileged", "firmware": "replay"}
         self.params = {k: float(first[k]) for k in PARAM_COLUMNS if k in first}
         self.replaying = True
@@ -162,7 +164,7 @@ class Bridge:
             self.broadcast({"k": "P", "v": self.params})
             t0 = time.time()
             for i, r in enumerate(rows):
-                self.handle("T," + ",".join(r[:len(FIELDS)]))
+                self.handle("T," + ",".join(r[i] for i in tel_cols))
                 time.sleep(max(0.0, t0 + (i + 1) * 0.01 - time.time()))
 
     def reader(self):

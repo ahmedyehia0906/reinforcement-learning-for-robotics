@@ -137,12 +137,15 @@
 "use strict";
 const $ = id => document.getElementById(id);
 const MAXN = 6500;                       // 65 s at 100 Hz
-const buf = { t:[], policy:[], state:[], pitch:[], rate:[], vl:[], vr:[], al:[], ar:[] };
+const buf = { t:[], policy:[], state:[], pitch:[], rate:[], vl:[], vr:[], al:[], ar:[], rvl:[], rvr:[], ral:[], rar:[] };
 const CHARTS = [
   { title:"Pitch (rad)", series:[["pitch","#2a78d6","pitch"]], zero:true },
   { title:"Pitch rate (rad/s)", series:[["rate","#2a78d6","pitch rate"]], zero:true },
-  { title:"Wheel velocity (rad/s)", series:[["vl","#2a78d6","left"],["vr","#e8710a","right"]], zero:true },
+  { title:"Wheel velocity the policy sees (rad/s)", series:[["vl","#2a78d6","left"],["vr","#e8710a","right"]], zero:true },
+  { title:"Left wheel: encoder one-step vs policy input", series:[["rvl","#b9c0cb","encoder, 1 step"],["vl","#2a78d6","policy sees"]], zero:true, veln:true },
+  { title:"Right wheel: encoder one-step vs policy input", series:[["rvr","#f3c79a","encoder, 1 step"],["vr","#e8710a","policy sees"]], zero:true, veln:true },
   { title:"Policy action, before the motor gain (-1..1)", series:[["al","#2a78d6","left"],["ar","#e8710a","right"]], zero:true, fixed:[-1,1] },
+  { title:"Left action: policy output vs after filter and deadband", series:[["ral","#b9c0cb","policy output"],["al","#2a78d6","applied"]], zero:true, fixed:[-1,1] },
 ];
 let paused = false, info = {}, params = {}, limits = {}, status = {}, dragging = null, lastT = null;
 const STATES = ["MOTORS OFF","RUNNING","TIPPED","RESTARTING"];
@@ -192,7 +195,8 @@ function draw() {
     let lx = L + g.measureText(c.title).width + 16; g.font = "12px system-ui";
     for (const s of c.series) {
       g.fillStyle = s[1]; g.fillRect(lx, 7, 12, 3); lx += 16; g.fillStyle = "#1c2430";
-      const cur = n ? buf[s[0]][n-1] : 0; const txt = s[2] + " " + cur.toFixed(3); g.fillText(txt, lx, 14); lx += g.measureText(txt).width + 14;
+      const cur = n ? buf[s[0]][n-1] : 0; const label = c.veln && s[2] === "policy sees" ? "policy N=" + (params.vel_n ?? 1) : s[2] === "applied" ? "applied a=" + (params.alpha ?? 0).toFixed(2) : s[2];
+      const txt = label + " " + cur.toFixed(3); g.fillText(txt, lx, 14); lx += g.measureText(txt).width + 14;
     }
   }
 }
@@ -201,11 +205,11 @@ requestAnimationFrame(loop);
 
 // ---- data in
 function push(r) {
-  const [t, policy, motors, state, pitch, rate, vl, vr, al, ar, loopUs, drops] = r;
+  const [t, policy, motors, state, pitch, rate, vl, vr, al, ar, loopUs, drops, rvl = vl, rvr = vr, ral = al, rar = ar] = r;
   if (lastT !== null && t < lastT - 1000) for (const k in buf) buf[k].length = 0;   // robot reset
   lastT = t;
   buf.t.push(t); buf.policy.push(policy); buf.state.push(state); buf.pitch.push(pitch); buf.rate.push(rate);
-  buf.vl.push(vl); buf.vr.push(vr); buf.al.push(al); buf.ar.push(ar);
+  buf.vl.push(vl); buf.vr.push(vr); buf.al.push(al); buf.ar.push(ar); buf.rvl.push(rvl); buf.rvr.push(rvr); buf.ral.push(ral); buf.rar.push(rar);
   if (buf.t.length > MAXN) for (const k in buf) buf[k].shift();
   stateNow = state; policyNow = policy;
   testStep(r);

@@ -189,7 +189,7 @@ class Bridge:
                 pass
 
 
-PARAM_COLUMNS = ["boost", "trim_l", "trim_r", "pitch_off", "deadband", "alpha", "comp_alpha", "tip_thr", "dir_l", "dir_r"]
+PARAM_COLUMNS = ["boost", "trim_l", "trim_r", "pitch_off", "deadband", "alpha", "comp_alpha", "tip_thr", "dir_l", "dir_r", "vel_n"]
 bridge = None
 
 

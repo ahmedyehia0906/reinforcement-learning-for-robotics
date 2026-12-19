@@ -37,6 +37,7 @@ Chrome or Edge. Keep the tab visible while the motors run: a hidden tab throttle
   | `comp_alpha` | complementary filter (training used 0.99) | 0.99 |
   | `tip_thr` | motors stop beyond this pitch (rad) | 0.79 |
   | `dir_l`, `dir_r` | motor direction | -1, -1 |
+  | `vel_n` | wheel velocity from the encoder counts of the last N steps of 5 ms (1-8). 1 is the original one-step difference; a larger N gives finer velocity steps (2.99 / N rad/s) at the cost of about N / 2 steps of delay. The telemetry shows the value the policy sees | 1 |
 
   Motor commands are clamped to +-1023 whatever the sliders say. Values reset to the defaults when the robot resets.
 - **Plots:** pitch, pitch rate, left/right wheel velocity, policy action (before motor gain), 100 Hz, window 5-60 s,

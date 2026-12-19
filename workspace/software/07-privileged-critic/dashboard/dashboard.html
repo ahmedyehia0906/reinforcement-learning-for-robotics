@@ -239,10 +239,11 @@ function buildParams() {
   }
   const HELP = { boost:"motor gain: scales every motor command", trim_l:"extra gain, left motor", trim_r:"extra gain, right motor",
     pitch_off:"added to pitch before the policy (rad; + = back bias)", deadband:"ignore small motor commands", alpha:"action low-pass (higher = smoother, more lag)",
-    comp_alpha:"complementary filter, training used 0.99", tip_thr:"motors stop beyond this pitch (rad)", dir_l:"left motor direction", dir_r:"right motor direction" };
+    comp_alpha:"complementary filter, training used 0.99", tip_thr:"motors stop beyond this pitch (rad)", dir_l:"left motor direction", dir_r:"right motor direction",
+    vel_n:"wheel speed from the encoder counts of the last N steps of 5 ms (1 = original; higher = finer steps, more delay)" };
   for (const name in limits) {
     const l = limits[name], div = document.createElement("div"); div.className = "param"; div.id = "p_" + name;
-    const isDir = name.startsWith("dir_"), step = isDir ? 2 : (l.hi - l.lo) / 400;
+    const isDir = name.startsWith("dir_"), step = isDir ? 2 : name === "vel_n" ? 1 : (l.hi - l.lo) / 400;
     div.innerHTML = `<label><span>${name}<small>${HELP[name] || ""}</small></span><span class="v"></span></label>
       <div class="ctl">${isDir ? `<select><option value="-1">-1</option><option value="1">+1</option></select>` :
       `<input type="range" min="${l.lo}" max="${l.hi}" step="${step}" value="${l.def}"><input type="number" min="${l.lo}" max="${l.hi}" step="${step}" value="${l.def}">`}

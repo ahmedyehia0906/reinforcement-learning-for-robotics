@@ -61,16 +61,19 @@ Param params[] = {
   {"tip_thr",    0.79f, 0.79f, 0.30f, 1.20f},  // motors stop beyond this pitch (rad)
   {"dir_l",     -1.0f, -1.0f, -1.0f,  1.0f},   // left motor direction
   {"dir_r",     -1.0f, -1.0f, -1.0f,  1.0f},   // right motor direction
+  {"vel_n",      1.0f,  1.0f,  1.0f,  8.0f},   // wheel velocity = encoder counts over this many 5 ms steps (1 = original)
 };
 const int NUM_PARAMS = sizeof(params) / sizeof(params[0]);
-enum { P_BOOST, P_TRIM_L, P_TRIM_R, P_PITCH_OFF, P_DEADBAND, P_ALPHA, P_COMP, P_TIP, P_DIR_L, P_DIR_R };
+enum { P_BOOST, P_TRIM_L, P_TRIM_R, P_PITCH_OFF, P_DEADBAND, P_ALPHA, P_COMP, P_TIP, P_DIR_L, P_DIR_R, P_VEL_N };
+const int ENC_HIST = 9;   // encoder counts of the last 8 steps plus the current one
 const int32_t ENC_DIR_LEFT = 1;
 const int32_t ENC_DIR_RIGHT = 1;
 
 // State
 Bala bala;
 float pitch = 0.0f;
-int32_t prev_enc_left = 0, prev_enc_right = 0;
+int32_t enc_hist_left[ENC_HIST] = {0}, enc_hist_right[ENC_HIST] = {0};
+int enc_pos = 0;
 bool tipped = false;
 bool motors_enabled = false;
 bool calib_ok = false;
@@ -106,7 +109,7 @@ static void print_info() {
 static void reset_motion_state() {
   action_filtered[0] = action_filtered[1] = 0.0f;
   bala.ClearEncoder();
-  prev_enc_left = prev_enc_right = 0;
+  for (int i = 0; i < ENC_HIST; i++) enc_hist_left[i] = enc_hist_right[i] = 0;   // the counters were just cleared
 }
 
 static void set_motors(bool on, const char* why) {
@@ -164,6 +167,7 @@ static void handle_command(char* line) {
           if (strcmp(name, params[i].name) == 0 && isfinite(value)) {
             params[i].value = constrain(value, params[i].lo, params[i].hi);
             if (i == P_DIR_L || i == P_DIR_R) params[i].value = params[i].value < 0 ? -1.0f : 1.0f;
+            if (i == P_VEL_N) params[i].value = roundf(params[i].value);
           }
         }
         print_params();
@@ -232,10 +236,16 @@ void loop() {
   bala.GetEncoder(&enc_left, &enc_right);
   enc_left *= ENC_DIR_LEFT;
   enc_right *= ENC_DIR_RIGHT;
-  float wheel_vel_left  = (float)(enc_left  - prev_enc_left)  * ENC_TICKS_TO_RADS / TIMESTEP;
-  float wheel_vel_right = (float)(enc_right - prev_enc_right) * ENC_TICKS_TO_RADS / TIMESTEP;
-  prev_enc_left = enc_left;
-  prev_enc_right = enc_right;
+  // Wheel velocity from the counts over the last vel_n steps (vel_n = 1 is the original one-step difference):
+  // resolution 2.99 / vel_n rad/s, at the cost of about vel_n / 2 steps of delay.
+  enc_pos = (enc_pos + 1) % ENC_HIST;
+  enc_hist_left[enc_pos] = enc_left;
+  enc_hist_right[enc_pos] = enc_right;
+  int vn = constrain((int)lroundf(params[P_VEL_N].value), 1, ENC_HIST - 1);
+  int old = (enc_pos - vn + ENC_HIST) % ENC_HIST;
+  float vel_scale = ENC_TICKS_TO_RADS / (TIMESTEP * vn);
+  float wheel_vel_left  = (float)(enc_left  - enc_hist_left[old])  * vel_scale;
+  float wheel_vel_right = (float)(enc_right - enc_hist_right[old]) * vel_scale;
 
   // Tip detection and recovery (non-blocking version of the original)
   if (fabsf(pitch) > params[P_TIP].value) tipped = true;

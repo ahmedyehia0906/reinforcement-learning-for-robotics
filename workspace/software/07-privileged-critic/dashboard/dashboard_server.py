@@ -155,7 +155,7 @@ class Bridge:
         names, rows = lines[0].split(","), [l.split(",") for l in lines[1:]]
         first = dict(zip(names, rows[0]))
         tel_cols = [names.index(k) for k in FIELDS if k in names]   # older logs have no raw_* columns
-        self.info = {"policies": "deployed|privileged_s44|baseline_v2_s43|isaac_baseline|isaac_privileged", "firmware": "replay"}
+        self.info = {"policies": "deployed|privileged_s44|baseline_v2_s43|isaac_baseline|isaac_privileged|enc1|enc1_pen|enc4_pen|enc4_filt_pen", "firmware": "replay"}
         self.params = {k: float(first[k]) for k in PARAM_COLUMNS if k in first}
         self.replaying = True
         while not self.stop:

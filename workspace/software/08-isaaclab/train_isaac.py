@@ -34,6 +34,11 @@ parser.add_argument("--lr", type=float, default=3e-4)
 parser.add_argument("--snapshots-per-phase", type=int, default=4)
 parser.add_argument("--out", type=Path, required=True)
 parser.add_argument("--smoke", action="store_true", help="tiny run to check the pipeline")
+parser.add_argument("--enc-window", type=int, default=0, help="wheel velocity from encoder counts over N steps (0 = smooth velocity, the original)")
+parser.add_argument("--act-alpha", type=float, default=0.0, help="output low-pass in the loop (0 = off)")
+parser.add_argument("--action-rate-coef", type=float, default=0.0, help="reward penalty on the change of the policy output")
+parser.add_argument("--pitch-rate-coef", type=float, default=0.0, help="reward penalty on the pitch rate above --pitch-rate-thr")
+parser.add_argument("--pitch-rate-thr", type=float, default=0.5)
 AppLauncher.add_app_launcher_args(parser)
 args = parser.parse_args()
 args.headless = True
@@ -61,6 +66,8 @@ cfg.scene.num_envs = args.num_envs
 cfg.start_phase = 1
 cfg.privileged = args.variant == "privileged"
 cfg.seed = args.seed
+cfg.enc_window, cfg.act_alpha = args.enc_window, args.act_alpha
+cfg.action_rate_coef, cfg.pitch_rate_coef, cfg.pitch_rate_thr = args.action_rate_coef, args.pitch_rate_coef, args.pitch_rate_thr
 env_raw = Bala2Env(cfg)
 env = RslRlVecEnvWrapper(env_raw, clip_actions=None)
 
@@ -112,7 +119,9 @@ for phase in range(1, args.phases + 1):
 
 export_actor(runner.alg.actor, out, header_name="actor.h")
 (out / "timings.json").write_text(json.dumps({"wall_s": time.time() - t0, "num_envs": args.num_envs, "horizon": args.horizon, "epochs": args.epochs, "mini_batches": mini_batches,
-                                              "iters_per_phase": iters_per_phase, "variant": args.variant, "seed": args.seed}))
+                                              "iters_per_phase": iters_per_phase, "variant": args.variant, "seed": args.seed,
+                                              "enc_window": args.enc_window, "act_alpha": args.act_alpha, "action_rate_coef": args.action_rate_coef,
+                                              "pitch_rate_coef": args.pitch_rate_coef, "pitch_rate_thr": args.pitch_rate_thr}))
 (out / "DONE").write_text("ok")
 print("DONE", time.time() - t0, flush=True)
 sys.stdout.flush()

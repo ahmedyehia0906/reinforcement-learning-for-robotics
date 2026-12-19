@@ -1,6 +1,6 @@
-# Balance bot dashboard: five policies, live tuning, live plots, comparison
+# Balance bot dashboard: nine policies, live tuning, live plots, comparison
 
-One firmware holds five policies (the actors are 5 KB each, so memory is not a problem) and takes commands over
+One firmware holds nine policies (the actors are 5 KB each, so memory is not a problem) and takes commands over
 serial, so nothing needs re-flashing to switch policy or change a number.
 
 | # | policy | what it is |
@@ -10,6 +10,10 @@ serial, so nothing needs re-flashing to switch policy or change a number.
 | 2 | `baseline_v2_s43` | best baseline retrained with separate gradient clipping |
 | 3 | `isaac_baseline` | trained in Isaac Lab, baseline critic (`08-isaaclab`, 28M steps) |
 | 4 | `isaac_privileged` | trained in Isaac Lab, privileged critic (`08-isaaclab`, 28M steps) |
+| 5 | `enc1` | Isaac Lab, with the encoder counts as the wheel velocity (`vel_n` 1). Settings: `vel_n` 1, `alpha` 0 |
+| 6 | `enc1_pen` | as 5, plus penalties on the change of the action and on the pitch rate. Settings: `vel_n` 1, `alpha` 0 |
+| 7 | `enc4_pen` | encoder velocity over 4 steps, plus the penalties. Settings: `vel_n` 4, `alpha` 0 |
+| 8 | `enc4_filt_pen` | as 7, plus the output filter in the loop. Settings: `vel_n` 4, `alpha` 0.70 |
 
 ## Use
 
@@ -59,7 +63,7 @@ fall rates. The last run of each policy is drawn on a shared scale.
 1. Fix the floor, battery charge and tuning values. Results are grouped by tuning values, so changed settings never mix.
 2. Pick a policy with the motors off, hold the robot upright, press "Run 30 s test", let go.
 3. After 30 s the motors **stay on**: catch the robot or press STOP.
-4. Repeat for all five, then again in a different order (at least 3 runs each).
+4. Repeat for every policy, then again in a different order (at least 3 runs each).
 
 A test is discarded if the policy or a value changes, the motors are stopped, or the data stream breaks. Each test is
 also recorded to `hardware_logs/` (unless you are already recording). Results live in the browser; "Download results

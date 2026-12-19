@@ -1,0 +1,512 @@
+[
+ {
+  "policy": "deployed @default",
+  "settings": {
+   "boost": 1.0,
+   "alpha": 0.0,
+   "db": 0.0,
+   "n": 1
+  },
+  "plant": "weaker_motor",
+  "falls": 10,
+  "episodes": 10,
+  "action_change": null,
+  "pitch_std_deg": null,
+  "wheel_rms": null,
+  "drift_cm": null,
+  "mean_cmd": null
+ },
+ {
+  "policy": "deployed @default",
+  "settings": {
+   "boost": 1.0,
+   "alpha": 0.0,
+   "db": 0.0,
+   "n": 1
+  },
+  "plant": "weak_motor",
+  "falls": 10,
+  "episodes": 10,
+  "action_change": null,
+  "pitch_std_deg": null,
+  "wheel_rms": null,
+  "drift_cm": null,
+  "mean_cmd": null
+ },
+ {
+  "policy": "deployed @robot-tuned",
+  "settings": {
+   "boost": 1.2523,
+   "alpha": 0.8645,
+   "db": 0.2107,
+   "n": 4
+  },
+  "plant": "weak_motor",
+  "falls": 10,
+  "episodes": 10,
+  "action_change": null,
+  "pitch_std_deg": null,
+  "wheel_rms": null,
+  "drift_cm": null,
+  "mean_cmd": null
+ },
+ {
+  "policy": "deployed @robot-tuned",
+  "settings": {
+   "boost": 1.2523,
+   "alpha": 0.8645,
+   "db": 0.2107,
+   "n": 4
+  },
+  "plant": "weaker_motor",
+  "falls": 10,
+  "episodes": 10,
+  "action_change": null,
+  "pitch_std_deg": null,
+  "wheel_rms": null,
+  "drift_cm": null,
+  "mean_cmd": null
+ },
+ {
+  "policy": "deployed @robot-tuned",
+  "settings": {
+   "boost": 1.2523,
+   "alpha": 0.8645,
+   "db": 0.2107,
+   "n": 4
+  },
+  "plant": "nominal",
+  "falls": 7,
+  "episodes": 10,
+  "action_change": 0.009210360630715108,
+  "pitch_std_deg": 10.978471981219807,
+  "wheel_rms": 7.1882312960804144,
+  "drift_cm": 12.498132459422592,
+  "mean_cmd": 0.14543787434508695
+ },
+ {
+  "policy": "baseline_v2_s43 @default",
+  "settings": {
+   "boost": 1.0,
+   "alpha": 0.0,
+   "db": 0.0,
+   "n": 1
+  },
+  "plant": "weak_motor",
+  "falls": 10,
+  "episodes": 10,
+  "action_change": null,
+  "pitch_std_deg": null,
+  "wheel_rms": null,
+  "drift_cm": null,
+  "mean_cmd": null
+ },
+ {
+  "policy": "baseline_v2_s43 @default",
+  "settings": {
+   "boost": 1.0,
+   "alpha": 0.0,
+   "db": 0.0,
+   "n": 1
+  },
+  "plant": "weaker_motor",
+  "falls": 10,
+  "episodes": 10,
+  "action_change": null,
+  "pitch_std_deg": null,
+  "wheel_rms": null,
+  "drift_cm": null,
+  "mean_cmd": null
+ },
+ {
+  "policy": "baseline_v2_s43 @robot-tuned",
+  "settings": {
+   "boost": 1.2523,
+   "alpha": 0.8645,
+   "db": 0.2107,
+   "n": 4
+  },
+  "plant": "nominal",
+  "falls": 10,
+  "episodes": 10,
+  "action_change": null,
+  "pitch_std_deg": null,
+  "wheel_rms": null,
+  "drift_cm": null,
+  "mean_cmd": null
+ },
+ {
+  "policy": "baseline_v2_s43 @robot-tuned",
+  "settings": {
+   "boost": 1.2523,
+   "alpha": 0.8645,
+   "db": 0.2107,
+   "n": 4
+  },
+  "plant": "weak_motor",
+  "falls": 10,
+  "episodes": 10,
+  "action_change": null,
+  "pitch_std_deg": null,
+  "wheel_rms": null,
+  "drift_cm": null,
+  "mean_cmd": null
+ },
+ {
+  "policy": "baseline_v2_s43 @robot-tuned",
+  "settings": {
+   "boost": 1.2523,
+   "alpha": 0.8645,
+   "db": 0.2107,
+   "n": 4
+  },
+  "plant": "weaker_motor",
+  "falls": 10,
+  "episodes": 10,
+  "action_change": null,
+  "pitch_std_deg": null,
+  "wheel_rms": null,
+  "drift_cm": null,
+  "mean_cmd": null
+ },
+ {
+  "policy": "deployed @default",
+  "settings": {
+   "boost": 1.0,
+   "alpha": 0.0,
+   "db": 0.0,
+   "n": 1
+  },
+  "plant": "nominal",
+  "falls": 0,
+  "episodes": 10,
+  "action_change": 0.06759285944438953,
+  "pitch_std_deg": 1.333319975235032,
+  "wheel_rms": 1.154924781319731,
+  "drift_cm": 8.407533880549593,
+  "mean_cmd": 0.0504237236719281
+ },
+ {
+  "policy": "privileged_s44 @default",
+  "settings": {
+   "boost": 1.0,
+   "alpha": 0.0,
+   "db": 0.0,
+   "n": 1
+  },
+  "plant": "weak_motor",
+  "falls": 10,
+  "episodes": 10,
+  "action_change": null,
+  "pitch_std_deg": null,
+  "wheel_rms": null,
+  "drift_cm": null,
+  "mean_cmd": null
+ },
+ {
+  "policy": "privileged_s44 @default",
+  "settings": {
+   "boost": 1.0,
+   "alpha": 0.0,
+   "db": 0.0,
+   "n": 1
+  },
+  "plant": "weaker_motor",
+  "falls": 10,
+  "episodes": 10,
+  "action_change": null,
+  "pitch_std_deg": null,
+  "wheel_rms": null,
+  "drift_cm": null,
+  "mean_cmd": null
+ },
+ {
+  "policy": "baseline_v2_s43 @default",
+  "settings": {
+   "boost": 1.0,
+   "alpha": 0.0,
+   "db": 0.0,
+   "n": 1
+  },
+  "plant": "nominal",
+  "falls": 0,
+  "episodes": 10,
+  "action_change": 0.03140747570165614,
+  "pitch_std_deg": 1.0268971704057785,
+  "wheel_rms": 0.8836375026717257,
+  "drift_cm": 3.0332510096607446,
+  "mean_cmd": 0.02830750551766121
+ },
+ {
+  "policy": "privileged_s44 @robot-tuned",
+  "settings": {
+   "boost": 1.2523,
+   "alpha": 0.8645,
+   "db": 0.2107,
+   "n": 4
+  },
+  "plant": "weak_motor",
+  "falls": 10,
+  "episodes": 10,
+  "action_change": null,
+  "pitch_std_deg": null,
+  "wheel_rms": null,
+  "drift_cm": null,
+  "mean_cmd": null
+ },
+ {
+  "policy": "privileged_s44 @robot-tuned",
+  "settings": {
+   "boost": 1.2523,
+   "alpha": 0.8645,
+   "db": 0.2107,
+   "n": 4
+  },
+  "plant": "weaker_motor",
+  "falls": 10,
+  "episodes": 10,
+  "action_change": null,
+  "pitch_std_deg": null,
+  "wheel_rms": null,
+  "drift_cm": null,
+  "mean_cmd": null
+ },
+ {
+  "policy": "privileged_s44 @default",
+  "settings": {
+   "boost": 1.0,
+   "alpha": 0.0,
+   "db": 0.0,
+   "n": 1
+  },
+  "plant": "nominal",
+  "falls": 0,
+  "episodes": 10,
+  "action_change": 0.11250599319110106,
+  "pitch_std_deg": 0.7271055778672131,
+  "wheel_rms": 1.6184365036917583,
+  "drift_cm": 24.473426768307583,
+  "mean_cmd": 0.07651367032776277
+ },
+ {
+  "policy": "privileged_s44 @robot-tuned",
+  "settings": {
+   "boost": 1.2523,
+   "alpha": 0.8645,
+   "db": 0.2107,
+   "n": 4
+  },
+  "plant": "nominal",
+  "falls": 4,
+  "episodes": 10,
+  "action_change": 0.00925558557437491,
+  "pitch_std_deg": 10.54638950930853,
+  "wheel_rms": 7.836339383280658,
+  "drift_cm": 9.62831491718231,
+  "mean_cmd": 0.16927759770023834
+ },
+ {
+  "policy": "isaac_baseline @default",
+  "settings": {
+   "boost": 1.0,
+   "alpha": 0.0,
+   "db": 0.0,
+   "n": 1
+  },
+  "plant": "nominal",
+  "falls": 0,
+  "episodes": 10,
+  "action_change": 0.4175966373659256,
+  "pitch_std_deg": 0.7346838563036033,
+  "wheel_rms": 1.7681542029528559,
+  "drift_cm": 3.445416396203201,
+  "mean_cmd": 0.3185805688808258
+ },
+ {
+  "policy": "isaac_baseline @default",
+  "settings": {
+   "boost": 1.0,
+   "alpha": 0.0,
+   "db": 0.0,
+   "n": 1
+  },
+  "plant": "weaker_motor",
+  "falls": 3,
+  "episodes": 10,
+  "action_change": 0.21059919145105627,
+  "pitch_std_deg": 2.0135046135573047,
+  "wheel_rms": 1.3092041324557093,
+  "drift_cm": 7.609598455406537,
+  "mean_cmd": 0.1698305807833575
+ },
+ {
+  "policy": "isaac_baseline @default",
+  "settings": {
+   "boost": 1.0,
+   "alpha": 0.0,
+   "db": 0.0,
+   "n": 1
+  },
+  "plant": "weak_motor",
+  "falls": 0,
+  "episodes": 10,
+  "action_change": 0.1887123915319745,
+  "pitch_std_deg": 0.3834503562297792,
+  "wheel_rms": 0.7866438253714398,
+  "drift_cm": 1.31371876334708,
+  "mean_cmd": 0.1346338488747521
+ },
+ {
+  "policy": "isaac_baseline @robot-tuned",
+  "settings": {
+   "boost": 1.2523,
+   "alpha": 0.8645,
+   "db": 0.2107,
+   "n": 4
+  },
+  "plant": "nominal",
+  "falls": 0,
+  "episodes": 10,
+  "action_change": 0.009851376219499993,
+  "pitch_std_deg": 1.1493086657556635,
+  "wheel_rms": 0.7555491900826106,
+  "drift_cm": 2.1814184480107404,
+  "mean_cmd": 0.016478743902969894
+ },
+ {
+  "policy": "isaac_baseline @robot-tuned",
+  "settings": {
+   "boost": 1.2523,
+   "alpha": 0.8645,
+   "db": 0.2107,
+   "n": 4
+  },
+  "plant": "weak_motor",
+  "falls": 0,
+  "episodes": 10,
+  "action_change": 0.020352217212502695,
+  "pitch_std_deg": 1.0551154072534803,
+  "wheel_rms": 0.7349873041625307,
+  "drift_cm": 5.1742706842144965,
+  "mean_cmd": 0.047357284448721164
+ },
+ {
+  "policy": "isaac_baseline @robot-tuned",
+  "settings": {
+   "boost": 1.2523,
+   "alpha": 0.8645,
+   "db": 0.2107,
+   "n": 4
+  },
+  "plant": "weaker_motor",
+  "falls": 0,
+  "episodes": 10,
+  "action_change": 0.0356530120503446,
+  "pitch_std_deg": 1.0728969124343426,
+  "wheel_rms": 1.0535783751399952,
+  "drift_cm": 13.981261430113491,
+  "mean_cmd": 0.16724660780851724
+ },
+ {
+  "policy": "isaac_privileged @default",
+  "settings": {
+   "boost": 1.0,
+   "alpha": 0.0,
+   "db": 0.0,
+   "n": 1
+  },
+  "plant": "nominal",
+  "falls": 0,
+  "episodes": 10,
+  "action_change": 0.43061305983706066,
+  "pitch_std_deg": 0.8946486852632098,
+  "wheel_rms": 2.0134294654674583,
+  "drift_cm": 2.6146678377088106,
+  "mean_cmd": 0.3358949371384353
+ },
+ {
+  "policy": "isaac_privileged @default",
+  "settings": {
+   "boost": 1.0,
+   "alpha": 0.0,
+   "db": 0.0,
+   "n": 1
+  },
+  "plant": "weak_motor",
+  "falls": 0,
+  "episodes": 10,
+  "action_change": 0.21839563188150835,
+  "pitch_std_deg": 0.4807774667364893,
+  "wheel_rms": 0.8685229827646843,
+  "drift_cm": 1.2105977058184285,
+  "mean_cmd": 0.15141199376234887
+ },
+ {
+  "policy": "isaac_privileged @default",
+  "settings": {
+   "boost": 1.0,
+   "alpha": 0.0,
+   "db": 0.0,
+   "n": 1
+  },
+  "plant": "weaker_motor",
+  "falls": 0,
+  "episodes": 10,
+  "action_change": 0.20021632748027332,
+  "pitch_std_deg": 1.0087401776939098,
+  "wheel_rms": 0.9431239760905974,
+  "drift_cm": 2.288822964435049,
+  "mean_cmd": 0.15592042870717382
+ },
+ {
+  "policy": "isaac_privileged @robot-tuned",
+  "settings": {
+   "boost": 1.2523,
+   "alpha": 0.8645,
+   "db": 0.2107,
+   "n": 4
+  },
+  "plant": "nominal",
+  "falls": 0,
+  "episodes": 10,
+  "action_change": 0.010438296974893973,
+  "pitch_std_deg": 1.1906058017747656,
+  "wheel_rms": 0.845523883768412,
+  "drift_cm": 1.4033537893527201,
+  "mean_cmd": 0.017785539259792
+ },
+ {
+  "policy": "isaac_privileged @robot-tuned",
+  "settings": {
+   "boost": 1.2523,
+   "alpha": 0.8645,
+   "db": 0.2107,
+   "n": 4
+  },
+  "plant": "weak_motor",
+  "falls": 0,
+  "episodes": 10,
+  "action_change": 0.018106286108464553,
+  "pitch_std_deg": 1.150447058166582,
+  "wheel_rms": 0.7299266704362573,
+  "drift_cm": 3.4461868104209428,
+  "mean_cmd": 0.04345178646660141
+ },
+ {
+  "policy": "isaac_privileged @robot-tuned",
+  "settings": {
+   "boost": 1.2523,
+   "alpha": 0.8645,
+   "db": 0.2107,
+   "n": 4
+  },
+  "plant": "weaker_motor",
+  "falls": 0,
+  "episodes": 10,
+  "action_change": 0.02789102627553658,
+  "pitch_std_deg": 1.19848809831343,
+  "wheel_rms": 0.8613670552811656,
+  "drift_cm": 4.244436677138768,
+  "mean_cmd": 0.11978983747684901
+ }
+]

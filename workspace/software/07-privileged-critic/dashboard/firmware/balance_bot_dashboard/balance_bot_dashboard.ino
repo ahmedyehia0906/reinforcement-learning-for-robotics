@@ -25,11 +25,16 @@
 #include "actor_2.h"
 #include "actor_3.h"
 #include "actor_4.h"
+#include "actor_5.h"
+#include "actor_6.h"
+#include "actor_7.h"
+#include "actor_8.h"
 #include "bala.h"
 #include "calibration.h"
 
-const int NUM_POLICIES = 5;
-const char* POLICY_NAMES[NUM_POLICIES] = {"deployed", "privileged_s44", "baseline_v2_s43", "isaac_baseline", "isaac_privileged"};
+const int NUM_POLICIES = 9;
+const char* POLICY_NAMES[NUM_POLICIES] = {"deployed", "privileged_s44", "baseline_v2_s43", "isaac_baseline", "isaac_privileged",
+                                          "enc1", "enc1_pen", "enc4_pen", "enc4_filt_pen"};
 
 static inline void run_policy(int n, const float* obs, float* out) {
   switch (n) {
@@ -37,6 +42,10 @@ static inline void run_policy(int n, const float* obs, float* out) {
     case 2: actor2_forward(obs, out); break;
     case 3: actor3_forward(obs, out); break;
     case 4: actor4_forward(obs, out); break;
+    case 5: actor5_forward(obs, out); break;
+    case 6: actor6_forward(obs, out); break;
+    case 7: actor7_forward(obs, out); break;
+    case 8: actor8_forward(obs, out); break;
     default: actor0_forward(obs, out); break;
   }
 }

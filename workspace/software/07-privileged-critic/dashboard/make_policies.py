@@ -11,6 +11,10 @@ POLICIES = [
     ("baseline_v2_s43", HERE.parent / "policies/baseline_v2_s43_actor.h"),
     ("isaac_baseline", SOFT / "08-isaaclab/policies/isaac_baseline_e2_s0_actor.h"),
     ("isaac_privileged", SOFT / "08-isaaclab/policies/isaac_privileged_e2_s5_actor.h"),
+    ("enc1", SOFT / "08-isaaclab/policies/enc1_s0_actor.h"),
+    ("enc1_pen", SOFT / "08-isaaclab/policies/enc1_pen_s2_actor.h"),
+    ("enc4_pen", SOFT / "08-isaaclab/policies/enc4_pen_s2_actor.h"),
+    ("enc4_filt_pen", SOFT / "08-isaaclab/policies/enc4_filt_pen_s0_actor.h"),
 ]
 OUT = HERE / "firmware/balance_bot_dashboard"
 

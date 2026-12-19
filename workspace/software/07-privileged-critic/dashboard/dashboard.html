@@ -219,12 +219,13 @@ function push(r) {
     $("pitchNow").textContent = "pitch " + (pitch*57.2958).toFixed(1) + "°";
     $("timing").textContent = "loop " + (loopUs/1000).toFixed(2) + " ms of 5.00 ms, dropped " + drops;
     document.querySelectorAll("#policies button").forEach((b,i) => b.classList.toggle("on", i === policy));
+    const nm = policyNames()[policy]; $("policyNote").textContent = HINTS[nm] ? nm + ": " + HINTS[nm] : "Policies run even with motors off, so you can tilt the robot by hand and watch the action plots.";
   }
 }
 push.n = 0; let stateNow = 0, policyNow = 0;
 function logLine(text) { const d = document.createElement("div"); d.textContent = new Date().toLocaleTimeString() + "  " + text; $("log").prepend(d); while ($("log").children.length > 80) $("log").lastChild.remove(); }
 
-const DEFAULT_POLICIES = "deployed|privileged_s44|baseline_v2_s43|isaac_baseline|isaac_privileged";
+const DEFAULT_POLICIES = "deployed|privileged_s44|baseline_v2_s43|isaac_baseline|isaac_privileged|enc1|enc1_pen|enc4_pen|enc4_filt_pen";
 function banner(text) { $("banner").style.display = text ? "block" : "none"; $("banner").innerHTML = text || ""; }
 const SERVED = location.protocol.startsWith("http");
 if (!SERVED) {      // opened by double-clicking the file: the page needs the server
@@ -364,6 +365,8 @@ $("calRestore").onclick = () => { if (confirm("Put back the calibration that was
 
 // ---- policy comparison: fixed-length test runs, kept in this browser
 const TEST_S = 30, SETTLE_S = 1, WHEEL_CM = 2.25, STORE = "bbCompare";
+const HINTS = { enc1:"trained with the encoder: use vel_n 1, alpha 0", enc1_pen:"trained with the encoder and smoothness penalties: use vel_n 1, alpha 0",
+  enc4_pen:"trained with a 4-step encoder velocity and penalties: use vel_n 4, alpha 0", enc4_filt_pen:"trained with a 4-step encoder velocity, an output filter and penalties: use vel_n 4, alpha 0.70, deadband 0, boost 1 (raise boost if the robot is too soft)" };
 const SIM = { deployed:"21% / 27%", privileged_s44:"26% / 29%", baseline_v2_s43:"17% / 28%", isaac_baseline:"0% / 0%", isaac_privileged:"0% / 0%" };
 const COLS = [["up","Time up (s)",1,true], ["pitch","Pitch wobble (deg)",2], ["wheel","Wheel speed RMS (rad/s)",2], ["drift","Drift (cm)",1], ["rough","Action change",4]];
 let test = null, store = { runs:[], trace:{} };

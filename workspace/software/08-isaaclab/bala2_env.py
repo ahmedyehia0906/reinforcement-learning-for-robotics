@@ -38,6 +38,8 @@ IMU_SITE = (-0.008, 0.0225, 0.040)  # MJCF imu_site in the chassis frame
 GRAVITY = 9.81
 ALPHA = 0.99
 TIP_RAD = math.radians(30.0)
+ENC_TICK = 2.0 * math.pi / 420.0      # rad per encoder count (BALA2: 420 counts per revolution)
+ENC_HIST = 9                           # counts of the last 8 steps plus the current one, as in the firmware
 
 # FRICTION. MuJoCo uses max(wheel 0.8, ground), so ground friction below 0.8 does nothing there. In PhysX the default
 # combine mode is the average of the two materials. Ground material is fixed at 0.8; the wheel material is set per env
@@ -95,6 +97,12 @@ class Bala2EnvCfg(DirectRLEnvCfg):
     robot: ArticulationCfg = BALA2_CFG.replace(prim_path="/World/envs/env_.*/Robot")
     start_phase: int = 7
     privileged: bool = True                  # also provide the 7 critic-only inputs in group "privileged"
+    # --- firmware-faithful extras, all off by default (with them off the original behaviour is unchanged)
+    enc_window: int = 0                      # 0: smooth wheel velocity; N >= 1: velocity from encoder counts over N steps
+    act_alpha: float = 0.0                   # output low-pass in the loop: f = alpha * f + (1 - alpha) * clip(a); 0 = off
+    action_rate_coef: float = 0.0            # reward: - coef * sum((policy output - last output)^2)
+    pitch_rate_coef: float = 0.0             # reward: - coef * max(|pitch rate| - thr, 0)^2
+    pitch_rate_thr: float = 0.5
 
 
 class Bala2Env(DirectRLEnv):
@@ -122,6 +130,13 @@ class Bala2Env(DirectRLEnv):
         self.obs_priv = torch.zeros(n, 7, device=dev)
         self.noisy_pitch = torch.zeros(n, device=dev)
         self.applied = torch.zeros(n, 2, device=dev)   # action used for the action penalty
+        self.act_filt = torch.zeros(n, 2, device=dev)  # output low-pass state
+        self.pol_prev = torch.zeros(n, 2, device=dev)  # last policy output, for the action-change penalty
+        self.pol_have = torch.zeros(n, dtype=torch.bool, device=dev)
+        self.act_rate_sq = torch.zeros(n, device=dev)
+        self.enc_hist = torch.zeros(n, ENC_HIST, 2, device=dev)   # encoder counts of the last steps
+        self.enc_pos = 0
+        self.enc_phase = torch.zeros(n, 2, device=dev)           # unknown position inside one count at power-on
         self.imu = torch.tensor(IMU_SITE, device=dev).repeat(n, 1)
         self.chassis_mass0 = None
         self.wheel_shapes = None
@@ -214,6 +229,15 @@ class Bala2Env(DirectRLEnv):
         ph = self.ph
         n = self.num_envs
         raw = actions.clone() if self.action_override is None else self.action_override.clone()
+        cfg = self.cfg
+        if cfg.action_rate_coef > 0.0:
+            pol = torch.clamp(raw, -1.0, 1.0)
+            self.act_rate_sq = torch.where(self.pol_have, ((pol - self.pol_prev) ** 2).sum(-1), torch.zeros_like(self.act_rate_sq))
+            self.pol_prev = pol
+            self.pol_have[:] = True
+        if cfg.act_alpha > 0.0:     # the firmware's output low-pass, before the action delay and the motor noise
+            self.act_filt = cfg.act_alpha * self.act_filt + (1.0 - cfg.act_alpha) * torch.clamp(raw, -1.0, 1.0)
+            raw = self.act_filt.clone()
         # action delay: the delayed env applies last step's action (buffer starts at zeros)
         delayed = self.delay > 0
         applied = torch.where(delayed.unsqueeze(-1), self.prev_action, raw)
@@ -260,8 +284,19 @@ class Bala2Env(DirectRLEnv):
         obs = torch.stack([self.pitch_f, gyro_y, wheel[:, 0], wheel[:, 1]], dim=-1)
         if ph.obs_noise:
             sig = torch.tensor([0.01, 0.01, 0.1, 0.1], device=self.device)
+            if self.cfg.enc_window > 0:      # the count quantization replaces the Gaussian wheel noise
+                sig[2:] = 0.0
             obs = obs + torch.randn_like(obs) * sig
         return obs
+
+    def _encoder_velocity(self):
+        """Wheel velocity as the firmware computes it: whole encoder counts, difference over enc_window steps."""
+        n_win = int(self.cfg.enc_window)
+        counts = torch.floor(self.robot.data.joint_pos[:, :2] / ENC_TICK + self.enc_phase)
+        self.enc_pos = (self.enc_pos + 1) % ENC_HIST
+        self.enc_hist[:, self.enc_pos] = counts
+        old = (self.enc_pos - n_win) % ENC_HIST
+        return (counts - self.enc_hist[:, old]) * ENC_TICK / (n_win * self.dt)
 
     def _privileged(self, fwd_stale):
         d = self.robot.data
@@ -279,6 +314,8 @@ class Bala2Env(DirectRLEnv):
             gyro_y, wheel_s, accel_b = self._sensors(self.c_quat, self.c_gyro_y, self.c_wheel, self.c_vsite, vsite)
         else:
             gyro_y, wheel_s, accel_b = self._sensors(quat, w_b[:, 1], wheel, self.c_vsite, vsite)
+        if self.cfg.enc_window > 0:
+            wheel_s = self._encoder_velocity()
         obs = self._filter_and_noise(gyro_y, wheel_s, accel_b)
         self.obs_actor = obs
         self.noisy_pitch = obs[:, 0]
@@ -300,6 +337,11 @@ class Bala2Env(DirectRLEnv):
         action_pen = ph.action_coef * torch.sum(self.applied ** 2, dim=-1)
         r = (1.0 - ph.pitch_coef * self.noisy_pitch ** 2 - action_pen
              - ph.position_coef * (pos[:, 0] ** 2 + pos[:, 1] ** 2) - ph.yaw_coef * torch.abs(yaw_rate))
+        cfg = self.cfg
+        if cfg.action_rate_coef > 0.0:
+            r = r - cfg.action_rate_coef * self.act_rate_sq
+        if cfg.pitch_rate_coef > 0.0:
+            r = r - cfg.pitch_rate_coef * torch.clamp(torch.abs(self.obs_actor[:, 1]) - cfg.pitch_rate_thr, min=0.0) ** 2
         self.ep_ret += r
         return r
 
@@ -341,6 +383,11 @@ class Bala2Env(DirectRLEnv):
         else:
             self.delay[env_ids_t] = 0
         self.prev_action[env_ids_t] = 0.0
+        self.act_filt[env_ids_t] = 0.0
+        self.pol_prev[env_ids_t] = 0.0
+        self.pol_have[env_ids_t] = False
+        self.enc_hist[env_ids_t] = 0.0                       # counters start at 0 ...
+        self.enc_phase[env_ids_t] = torch.rand(k, 2, device=dev)   # ... at an unknown position inside the count
         self._apply_physics_randomization(env_ids_t)
         # ---- state
         root = torch.zeros(k, 13, device=dev)
@@ -367,7 +414,10 @@ class Bala2Env(DirectRLEnv):
         self.pitch_f[env_ids_t] = pf
         obs = torch.stack([pf, w_b[:, 1], torch.zeros(k, device=dev), torch.zeros(k, device=dev)], dim=-1)
         if ph.obs_noise:
-            obs = obs + torch.randn_like(obs) * torch.tensor([0.01, 0.01, 0.1, 0.1], device=dev)
+            sig = torch.tensor([0.01, 0.01, 0.1, 0.1], device=dev)
+            if self.cfg.enc_window > 0:
+                sig[2:] = 0.0
+            obs = obs + torch.randn_like(obs) * sig
         self.obs_actor[env_ids_t] = obs
         self.noisy_pitch[env_ids_t] = obs[:, 0]
         self.c_quat[env_ids_t] = quat

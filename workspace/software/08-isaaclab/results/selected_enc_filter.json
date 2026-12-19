@@ -1,0 +1,22 @@
+{
+ "enc_enc1": {
+  "selected": "enc_enc1_s0",
+  "seeds_without_falls": 3,
+  "seeds": 3
+ },
+ "enc_enc1_pen": {
+  "selected": "enc_enc1_pen_s2",
+  "seeds_without_falls": 1,
+  "seeds": 3
+ },
+ "enc_enc4_filt_pen": {
+  "selected": "enc_enc4_filt_pen_s0",
+  "seeds_without_falls": 3,
+  "seeds": 3
+ },
+ "enc_enc4_pen": {
+  "selected": "enc_enc4_pen_s2",
+  "seeds_without_falls": 1,
+  "seeds": 3
+ }
+}

@@ -23,20 +23,24 @@ parser.add_argument("--epochs", type=int, default=5)
 parser.add_argument("--steps-per-phase", default="4e6")
 parser.add_argument("--snapshots-per-phase", type=int, default=4)
 parser.add_argument("--max-active", type=int, default=3)
+parser.add_argument("--config", nargs=2, action="append", metavar=("NAME", "ARGS"),
+                    help='named configuration with extra train_isaac.py arguments, e.g. --config enc4 "--enc-window 4"; '
+                         "jobs are then named <prefix>_<config>_<variant>_s<seed>")
 args = parser.parse_args()
 
-jobs = [(f"{args.name_prefix}_{v}_s{s}", v, s) for s in args.seeds for v in args.variants]
+configs = args.config or [("", "")]
+jobs = [(f"{args.name_prefix}_{c + '_' if c else ''}{v}_s{s}", v, s, extra) for s in args.seeds for c, extra in configs for v in args.variants]
 active = {}   # name -> (start time, log dir)
 pending = [j for j in jobs if not (HERE / "runs/isaac" / j[0] / "DONE").exists()]
 failed = []
 
 
-def launch(name, variant, seed):
+def launch(name, variant, seed, extra=""):
     out = f"runs/isaac/{name}"
     script_args = ",".join(f"'{a}'" for a in [
         "--variant", variant, "--seed", str(seed), "--num-envs", str(args.num_envs), "--horizon", str(args.horizon),
         "--mb-size", str(args.mb_size), "--epochs", str(args.epochs), "--steps-per-phase", str(args.steps_per_phase),
-        "--snapshots-per-phase", str(args.snapshots_per_phase), "--out", out, "--kit_args=--/app/vulkan=false"])
+        "--snapshots-per-phase", str(args.snapshots_per_phase), "--out", out] + extra.split() + ["--kit_args=--/app/vulkan=false"])
     cmd = (f".\\start_job.ps1 -Name {name} -Script train_isaac.py -WorkDir 'reinforcement-learning-for-robotics\\workspace\\software\\08-isaaclab' "
            f"-ScriptArgs {script_args}")
     tmp = HERE / "runs" / f"launch_{name}.txt"
